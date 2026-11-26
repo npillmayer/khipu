@@ -32,9 +32,15 @@ func breakParagraph(khp search.Paragraph, layout khipu.Params, params *Parameter
 	lastFeasibleWidth := linebreak.WSS{}
 	breakpoints := make([]kinx, 0, 8)
 	start := 0
-	if seed != nil && len(seed.prefix) > 0 {
+	if seed != nil {
 		breakpoints = append(breakpoints, seed.prefix...)
-		start = seed.prefix[len(seed.prefix)-1] + 1
+		start = seed.next
+		if seed.hasCarry {
+			// Presence is independent of width or replacement spelling: even
+			// silent post-break material carries a selected source boundary.
+			*seg = segmentSeedFromKnot(seed.postBreak)
+			firstInLine = !seg.seenContent
+		}
 	}
 	trace := tracer()
 	debug := trace.GetTraceLevel() >= tracing.LevelDebug
@@ -69,7 +75,8 @@ func breakParagraph(khp search.Paragraph, layout khipu.Params, params *Parameter
 		// the internal discretionary has its own penalty. Forced endpoints must
 		// instead follow mandatory-break handling below, without provider calls.
 		// Explicit markers can also rescue a first word without a checkpoint.
-		if seed == nil && k.Penalty > InfinityMerits && k.Kind == khipu.KTTextBox && segw.Min > linelen &&
+		if k.Penalty > InfinityMerits && k.Kind == khipu.KTTextBox && segw.Min > linelen &&
+			(seed == nil || khp.HasExplicitDiscretionary(i)) &&
 			(lastFeasible >= 0 || khp.HasExplicitDiscretionary(i)) {
 			cand, nextSeg, ok, err := tryLooseHyphenation(khp, i, prevSeg, lastFeasibleWidth, linelen, layout, params)
 			if err != nil {

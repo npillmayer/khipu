@@ -34,9 +34,13 @@ Overfull fallback may succeed; inspect frozen fit diagnostics.
 
 `ContinueParagraph(request, params)` requires `request.Prefix`, created by
 `khipu.Checkpoint(completePlan, acceptedLines)`. Fresh `BreakParagraph` requires a
-nil prefix. Continuation supports `NoHyphenation` and preserves a first-fit or KP
-prefix exactly, including its widths, skips and policy. It never queries prefix
-widths or searches prefix knots. Changed suffix atomic advances are permitted;
+nil prefix. Continuation supports `NoHyphenation` and `ExplicitHyphenation`,
+preserving a first-fit or KP prefix exactly, including widths, skips, policy and
+selected replacement pairs. It never queries prefix widths or searches prefix
+knots. A pending post-break half seeds the suffix once, including empty or
+zero-width content. Later authored soft hyphens may trigger lazy replacement
+shaping; errors publish no plan and leave checkpoints reusable. Automatic
+hyphenation continuation is unsupported. Changed suffix atomic advances are permitted;
 changed consumed advances and foreign incarnations fail. Zero/full prefixes are
 valid. Drop working handles after the paragraph fully flows; retain frozen output.
 

@@ -140,9 +140,13 @@ requirements. Search state is private to each call.
 
 A checkpoint retains copied accepted decisions, geometry and policy. It rejects
 foreign incarnations and changes to atomic advances consumed by the prefix;
-suffix-only advances may change. Continuation is initially first-fit with
-`NoHyphenation`, including a prefix originally selected by KP. The prefix is
-neither searched nor sent to the width callback. Full freezing remains allowed.
+suffix-only advances may change. First-fit continuation accepts `NoHyphenation`
+and `ExplicitHyphenation`, including a prefix originally selected by KP. A
+selected post-break replacement starts the suffix exactly once, even when its
+spelling is empty or its width is zero. The prefix is neither searched nor sent
+to the width callback; later authored soft hyphens may discover replacement pairs
+lazily. Service errors return no plan and leave the checkpoint reusable. Automatic
+hyphenation continuation is unsupported. Full freezing remains allowed.
 Frame heights, page optimization and vertical/interior compatibility are client
 responsibilities. See [continuation](doc/PREPARED_PARAGRAPHS.md#checkpoint-continuation).
 

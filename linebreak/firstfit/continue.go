@@ -16,7 +16,9 @@ func BreakParagraph(r khipu.BreakRequest, params *Parameters) (*khipu.Tikray, er
 }
 
 // ContinueParagraph retains a certified prefix exactly and searches only the
-// NoHyphenation suffix. Prefix must be nonnil. Accepted widths are never queried.
+// NoHyphenation or ExplicitHyphenation suffix. Prefix must be nonnil. Accepted
+// widths are never queried. Pending post-break material seeds the suffix once;
+// later authored opportunities may discover/shape replacement pairs lazily.
 func ContinueParagraph(r khipu.BreakRequest, params *Parameters) (*khipu.Tikray, error) {
 	if r.Prefix == nil {
 		return nil, khipu.ErrIllegalArguments
@@ -40,7 +42,7 @@ func trial(r khipu.BreakRequest, params *Parameters, continued bool) (*khipu.Tik
 			return nil, e
 		}
 		prefix = s.Prefix
-		seed = &breakSeed{}
+		seed = &breakSeed{next: s.Resume.NextKnot, hasCarry: s.Resume.Carry != (khipu.AlternativeID{}), postBreak: s.PostBreak}
 		for _, l := range prefix {
 			seed.prefix = append(seed.prefix, l.End.Knot)
 		}
@@ -61,4 +63,9 @@ func trial(r khipu.BreakRequest, params *Parameters, continued bool) (*khipu.Tik
 	return khipu.NewTikray(r, decisions, khipu.PolicyRecord{Algorithm: khipu.FirstFitAlgorithm, FirstFit: khipu.FirstFitSettings{MinHyphenGain: local.MinHyphenGain}}, khipu.BreakDiagnostics{})
 }
 
-type breakSeed struct{ prefix []int }
+type breakSeed struct {
+	prefix    []int
+	next      int
+	hasCarry  bool
+	postBreak khipu.KnotCore
+}

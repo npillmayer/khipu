@@ -32,13 +32,15 @@ type ContinuationSeed struct {
 // AcceptedLines reports the number of complete locked lines.
 func (s ContinuationSeed) AcceptedLines() int { return len(s.Prefix) }
 
-// Checkpoint certifies zero through all accepted lines. Initially only
-// NoHyphenation material is supported; general replacement carry stays deferred.
+// Checkpoint certifies zero through all accepted lines for NoHyphenation and
+// ExplicitHyphenation. Selected replacement pairs and pending post-break material
+// are retained exactly, including empty replacements. AutomaticHyphenation is
+// unsupported. Certification performs no discovery, shaping or geometry queries.
 func Checkpoint(p *Tikray, accepted int) (*BreakCheckpoint, error) {
 	if p == nil || p.Incarnation().token == nil || accepted < 0 || accepted > len(p.lines) {
 		return nil, ErrIllegalArguments
 	}
-	if p.binding.material.hyphenation != NoHyphenation {
+	if p.binding.material.hyphenation != NoHyphenation && p.binding.material.hyphenation != ExplicitHyphenation {
 		return nil, ErrUnsupportedPolicy
 	}
 	c := &BreakCheckpoint{material: p.binding.material, prefix: slices.Clone(p.lines[:accepted]), replacements: make(map[AlternativeID]*alternative), policies: slices.Clone(p.policies), linePolicy: slices.Clone(p.linePolicy[:accepted])}
@@ -67,7 +69,7 @@ func (c *BreakCheckpoint) validate(b *AtomicBinding) error {
 	if c == nil || c.material == nil || c.material.ID().token == nil || b == nil || b.Incarnation() != c.material.ID() {
 		return ErrIllegalArguments
 	}
-	if c.material.hyphenation != NoHyphenation {
+	if c.material.hyphenation != NoHyphenation && c.material.hyphenation != ExplicitHyphenation {
 		return ErrUnsupportedPolicy
 	}
 	for _, a := range c.prefixAtomics {

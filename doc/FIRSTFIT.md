@@ -154,6 +154,21 @@ complete bookkeeping, so leading discardables are trimmed on following lines as
 well. The paragraph fill must not be flagged discardable.
 
 
+## Accepted-prefix continuation
+
+`ContinueParagraph` imports a `BreakCheckpoint` for `NoHyphenation` or
+`ExplicitHyphenation`. Accepted endpoints, replacements, geometry and policy stay
+fixed. Search begins at `ResumePosition.NextKnot`; if `Carry` is present, the exact
+selected post-break core seeds line widths and trimming before the scan. Empty
+spelling or zero width does not erase that content/source identity. The original
+textbox is not revisited, and the carried replacement is not split again.
+
+Later authored soft hyphens use the same local rescue policy as a fresh search.
+Only suffix widths are queried; base shaping and accepted replacement discovery
+are not repeated. Failed suffix discovery publishes no plan and preserves earlier
+certificates and complete cached batches for retry. Suffix atomic advances may
+change; consumed advances must match. Full freeze may visit accepted material.
+
 ## Discretionary Rescue
 
 Rescue is attempted when a textbox makes the current line overflow and the

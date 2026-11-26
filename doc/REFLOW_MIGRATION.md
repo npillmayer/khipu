@@ -24,7 +24,9 @@ First-fit and KP retain their algorithms, tie policies, signed geometry and
 hyphenation behavior. Width callbacks are memoized per queried line and released
 on return. KP's built-in rectangular optimization remains enabled through that
 memoization. Plans retain effective policy/diagnostics, with detached accessors.
-First-fit continuation accepts a KP prefix but still requires NoHyphenation.
+First-fit continuation accepts a KP prefix and supports NoHyphenation or
+ExplicitHyphenation, carrying the exact selected post-break replacement. Automatic
+hyphenation continuation remains unsupported.
 Full assembly/freezing remains permitted; no page solver is included.
 
 All public typesetting calls are synchronous and context-free. Internal streaming

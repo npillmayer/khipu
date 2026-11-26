@@ -96,8 +96,14 @@ substitute binding or geometry and cannot be changed by later trials.
 4. Put the checkpoint in `BreakRequest.Prefix` and call
    `firstfit.ContinueParagraph(request, params)`.
 
-The initial gate is NoHyphenation. KP continuation and general replacement carry
-remain deferred. A KP prefix can nevertheless precede a first-fit suffix.
+Checkpoints admit `NoHyphenation` and `ExplicitHyphenation`; automatic hyphenation
+and KP suffix search remain unsupported. A KP prefix can precede a first-fit
+suffix. A selected discretionary locks both replacement halves and its original
+source split. `ResumePosition.NextKnot` advances past that original textbox and
+`Carry` identifies its pending post-break half. Presence does not depend on
+replacement spelling or width: empty and silent halves retain their provenance.
+First-fit seeds its line/trim bookkeeping with that half exactly once, then
+searches later original knots. The carried half is not recursively split.
 `SeedFor(binding)` validates incarnation and consumed atomic advances without
 prefix scans, shape queries, discovery or services. Its copied prefix/resume
 values are scratch, not a certificate; `NewTikray` compares decisions with the
@@ -108,7 +114,11 @@ suffix line numbers, starting at acceptedLines+1. All accepted lines returns a
 copied complete plan without suffix search. Full freezing/assembly may still
 visit prefix content. Whole-paragraph bidi context and original coordinates remain
 intact; a frame boundary does not create a new bidi paragraph. The upstream bidi
-limitation is unchanged.
+limitation is unchanged. Manual suffix searches may discover and shape new
+replacement pairs, but do not reprepare base text or rediscover accepted pairs.
+A failure publishes no plan; completed batches stay cached for retries and earlier
+plans, checkpoints and frozen results remain usable. Later checkpoints retain
+selected pairs directly, with no backlink to older checkpoints or discovery.
 
 Process paragraphs in turn. Retain preparation/discovery/checkpoints only while
 that paragraph has remaining flow or retries; then release them and retain frozen
