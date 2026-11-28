@@ -180,7 +180,7 @@ partial material or replacement pair and join producers before cleanup.
 
 ## Development and migration status
 
-Go 1.25.6; `go.mod` currently replaces `cords` and `uax` with sibling checkouts.
+Go 1.27.4; `go.mod` currently replaces `cords` and `uax` with sibling checkouts.
 Run `go test ./...`, `go test -race ./...`, `go build ./...` and `go vet ./...`.
 The [testing guide](doc/TESTING.md) describes dependency release checks.
 

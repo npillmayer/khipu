@@ -112,7 +112,7 @@ isolation is required; build tags alone do not establish that boundary.
 
 ### Dependency Release Checks
 
-The module declares Go 1.25.6 and replaces `cords` and `uax` with sibling
+The module declares Go 1.27.4 and replaces `cords` and `uax` with sibling
 checkouts. Running the suite here validates that local dependency combination.
 It does not prove that the versions in `require` expose the same APIs.
 
