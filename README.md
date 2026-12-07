@@ -105,7 +105,7 @@ uses its captured widths/skips and selected replacements, never a shape callback
 | Text-only convenience | `q.EncodeParagraph(para)`; configured hyphenation enables automatic plus explicit opportunities |
 | Inspect material | `KnotCount`, `Knot`, `AtomicIDs`, `ID`; values/slices are detached |
 | Supply signed atomic advances | `BindParagraph(material, advances)` → `*AtomicBinding` |
-| Intrinsic widths | `MeasureIntrinsic(material, discovery, request)` |
+| Whole/suffix intrinsic widths | `MeasureIntrinsic(material, discovery, request)` |
 | Break a fresh paragraph | `firstfit.BreakParagraph(request, params)` or `knuthplass.BreakParagraph(request, params)` |
 | Inspect one trial | `Tikray.Lines`, `Policies`, `PolicyForLine`, `Diagnostics`, `BreakpointPositions` |
 | Accept a prefix | `Checkpoint(plan, acceptedLines)` → `*BreakCheckpoint` |
@@ -193,3 +193,34 @@ these new accessors/workspaces. No upstream bidi fix is included.
 
 See the [documentation index](doc/README.md) and
 [historical background](doc/history/BACKGROUND.md).
+
+### Measure an exact remainder
+
+`MeasureRequest.Prefix` accepts a matching immutable `BreakCheckpoint`. A nil
+prefix measures the whole prepared material. Supply one `AtomicIntrinsic` range
+for each remaining occurrence; consumed or unknown IDs are errors. Measurement
+starts at the certified suffix and retains its exact post-break carry, including
+zero-width or empty replacements. It never rediscovers the accepted split or
+requires a binding, trial geometry, atomic heights or source-text slicing.
+Natural min/max advances use the same trimming, mandatory-boundary and bounded
+manual-hyphenation rules as whole measurement. Errors return zero widths and
+preserve all earlier material, checkpoints and frozen output.
+
+## Leading generated material
+
+`ParagraphInput.Leading` optionally supplies one copied `LeadingBox` with a
+nonzero `contracts.GeneratedID` and a finite nonnegative `Advance`. This is a
+separate identity namespace from source-backed atomics. It inserts no bytes,
+glyphs, styles or source offsets. Advance includes any following fixed gap;
+the item is non-discardable, indivisible, and permits a break after itself.
+It attaches at paragraph inline-start in frozen visual order, independently of
+text-run direction. `FrozenKhipu.Generated` and `LeadingBoxMaterial` expose it.
+
+The same prepared material participates in both breakers and exact intrinsic
+measurement. A marker-only prefix advances `NextKnot` while consuming zero text
+bytes. Checkpoints retain its immutable advance; suffix measurement and search
+exclude consumed material. Oversized items produce finite overfull diagnostic
+lines. FirstFit revisits unaccepted source after committing an earlier checkpoint,
+so a soft hyphen rejected beside a prefix can be used on the following line.
+No font, baseline, CSS marker type or drawing service belongs to this contract.
+See [leading tests](leading_test.go) and [checkpoint reconsideration](linebreak/firstfit/reconsider_test.go).

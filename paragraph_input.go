@@ -19,6 +19,7 @@ var ErrUnsupportedPolicy = errors.New("khipu: unsupported policy")
 type ParagraphInput struct {
 	Paragraph *styled.Paragraph
 	Atomics   []contracts.AtomicAnchor
+	Leading   *LeadingBox
 }
 
 // BoundaryAction permits an ordinary zero-penalty break or prohibits an optional

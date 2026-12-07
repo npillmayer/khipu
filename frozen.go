@@ -60,6 +60,7 @@ type frozenLine struct {
 // and shaping box together identify changed-spelling or silent replacements.
 type frozenOrigin struct {
 	atomic        contracts.AtomicID
+	generated     contracts.GeneratedID
 	source        runSourceRange
 	box           shapedBoxID
 	fragment      logicalFragment
@@ -114,7 +115,7 @@ func (p *geometryParagraph) freeze() (*FrozenKhipu, error) {
 			result.kind = append(result.kind, knot.core.Kind)
 			result.flags = append(result.flags, knot.core.Flags)
 			result.origins = append(result.origins, frozenOrigin{
-				atomic: knot.atomic, source: knot.source, box: knot.box,
+				generated: knot.generated, atomic: knot.atomic, source: knot.source, box: knot.box,
 				fragment: knot.fragment, paragraphFill: knot.paragraphFill,
 			})
 		}

@@ -68,7 +68,7 @@ func TestAtomicShapingBoundariesAndFeatures(t *testing.T) {
 	boundaries := []AtomicBoundary{{ByteOffset: 4, Action: ProhibitBoundary}, {ByteOffset: 7, Action: AllowBoundary}}
 	para := preparationParagraph(t, "éβ\uFFFCcd")
 	para.Offset = 37
-	p, err := owner.PrepareParagraphFixture(ParagraphInput{para, anchors}, PrepareOptions{AtomicBoundaries: boundaries})
+	p, err := owner.PrepareParagraphFixture(ParagraphInput{Paragraph: para, Atomics: anchors}, PrepareOptions{AtomicBoundaries: boundaries})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +94,7 @@ func TestAtomicShapingBoundariesAndFeatures(t *testing.T) {
 		t.Fatal("lost original scalar coordinates")
 	}
 	resolves = 0
-	_, err = owner.PrepareParagraphFixture(ParagraphInput{preparationParagraph(t, "\uFFFC"), []contracts.AtomicAnchor{{ID: 1}}}, PrepareOptions{})
+	_, err = owner.PrepareParagraphFixture(ParagraphInput{Paragraph: preparationParagraph(t, "\uFFFC"), Atomics: []contracts.AtomicAnchor{{ID: 1}}}, PrepareOptions{})
 	if err != nil || resolves != 0 || len(stream.texts) != 0 {
 		t.Fatal("object-only input resolved or shaped", err, resolves, stream.texts)
 	}
@@ -114,29 +114,29 @@ func TestAtomicInputValidation(t *testing.T) {
 		{{ID: 1, ByteOffset: 0}}, {{ID: 1, ByteOffset: 1}}, {{ID: 1, ByteOffset: 3}},
 		{{ID: 1, ByteOffset: 8}}, {{ID: 1, ByteOffset: 9}}, {{ID: 1, ByteOffset: ^uint64(0)}},
 	} {
-		if p, err := owner.PrepareParagraphFixture(ParagraphInput{para, anchors}, PrepareOptions{}); p != nil || !errors.Is(err, ErrIllegalArguments) {
+		if p, err := owner.PrepareParagraphFixture(ParagraphInput{Paragraph: para, Atomics: anchors}, PrepareOptions{}); p != nil || !errors.Is(err, ErrIllegalArguments) {
 			t.Fatalf("anchors %v: %v %v", anchors, p, err)
 		}
 	}
 	for _, bounds := range [][]AtomicBoundary{
 		{{0, AllowBoundary}}, {{9, AllowBoundary}}, {{3, AllowBoundary}}, {{2, 0}}, {{2, 99}}, {{5, AllowBoundary}, {2, AllowBoundary}}, {{5, AllowBoundary}, {5, ProhibitBoundary}},
 	} {
-		if p, err := owner.PrepareParagraphFixture(ParagraphInput{para, valid}, PrepareOptions{AtomicBoundaries: bounds}); p != nil || !errors.Is(err, ErrIllegalArguments) {
+		if p, err := owner.PrepareParagraphFixture(ParagraphInput{Paragraph: para, Atomics: valid}, PrepareOptions{AtomicBoundaries: bounds}); p != nil || !errors.Is(err, ErrIllegalArguments) {
 			t.Fatalf("boundaries %v: %v %v", bounds, p, err)
 		}
 	}
-	mandatory := ParagraphInput{preparationParagraph(t, "a\n\uFFFC"), []contracts.AtomicAnchor{{ID: 1, ByteOffset: 2}}}
+	mandatory := ParagraphInput{Paragraph: preparationParagraph(t, "a\n\uFFFC"), Atomics: []contracts.AtomicAnchor{{ID: 1, ByteOffset: 2}}}
 	for _, action := range []BoundaryAction{AllowBoundary, ProhibitBoundary} {
 		if p, err := owner.PrepareParagraphFixture(mandatory, PrepareOptions{AtomicBoundaries: []AtomicBoundary{{2, action}}}); p != nil || !errors.Is(err, ErrUnsupportedPolicy) {
 			t.Fatal(p, err)
 		}
 	}
 	for _, mode := range []HyphenationMode{ExplicitHyphenation, AutomaticHyphenation, 99} {
-		if p, err := owner.PrepareParagraphFixture(ParagraphInput{para, valid}, PrepareOptions{Hyphenation: mode}); p != nil || !errors.Is(err, ErrIllegalArguments) {
+		if p, err := owner.PrepareParagraphFixture(ParagraphInput{Paragraph: para, Atomics: valid}, PrepareOptions{Hyphenation: mode}); p != nil || !errors.Is(err, ErrIllegalArguments) {
 			t.Fatal(p, err)
 		}
 	}
-	p, err := owner.PrepareParagraphFixture(ParagraphInput{para, valid}, PrepareOptions{})
+	p, err := owner.PrepareParagraphFixture(ParagraphInput{Paragraph: para, Atomics: valid}, PrepareOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,7 +165,7 @@ func TestAtomicBindingOwnershipAndHyphenation(t *testing.T) {
 			Resolver: helpers.DefaultStyleResolver{}, Defaults: preparationDefaults(),
 			NewShaper: func() (contracts.StreamingShaper, error) { streams++; return helpers.NewSyntheticStreamingShaper(0) },
 		}})
-		p, err := owner.PrepareParagraphFixture(ParagraphInput{preparationParagraph(t, "ab\u00adcd\uFFFC"), []contracts.AtomicAnchor{{ID: 1, ByteOffset: 6}}}, PrepareOptions{Hyphenation: mode})
+		p, err := owner.PrepareParagraphFixture(ParagraphInput{Paragraph: preparationParagraph(t, "ab\u00adcd\uFFFC"), Atomics: []contracts.AtomicAnchor{{ID: 1, ByteOffset: 6}}}, PrepareOptions{Hyphenation: mode})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -224,7 +224,7 @@ func TestAtomicPreparationFailureAndRetry(t *testing.T) {
 		}
 		return helpers.NewSyntheticStreamingShaper(0)
 	}}})
-	in := ParagraphInput{preparationParagraph(t, "x\uFFFC"), []contracts.AtomicAnchor{{ID: 1, ByteOffset: 1}}}
+	in := ParagraphInput{Paragraph: preparationParagraph(t, "x\uFFFC"), Atomics: []contracts.AtomicAnchor{{ID: 1, ByteOffset: 1}}}
 	if p, err := owner.PrepareParagraphFixture(in, PrepareOptions{}); p != nil || !errors.Is(err, failure) {
 		t.Fatal(p, err)
 	}

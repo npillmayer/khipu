@@ -2,9 +2,9 @@ package firstfit
 
 import (
 	"errors"
-	"github.com/npillmayer/khipu/internal/search"
 
 	"github.com/npillmayer/khipu"
+	"github.com/npillmayer/khipu/internal/search"
 	"github.com/npillmayer/khipu/linebreak"
 	"github.com/npillmayer/schuko/tracing"
 )
@@ -27,7 +27,6 @@ func breakParagraph(khp search.Paragraph, layout khipu.Params, params *Parameter
 	// partial result or erase selections from an earlier successful run.
 	var selections []khipu.DiscretionarySelection
 	seg := &segmentState{}
-	firstInLine := true
 	lastFeasible := noinx
 	lastFeasibleWidth := linebreak.WSS{}
 	breakpoints := make([]kinx, 0, 8)
@@ -39,7 +38,6 @@ func breakParagraph(khp search.Paragraph, layout khipu.Params, params *Parameter
 			// Presence is independent of width or replacement spelling: even
 			// silent post-break material carries a selected source boundary.
 			*seg = segmentSeedFromKnot(seed.postBreak)
-			firstInLine = !seg.seenContent
 		}
 	}
 	trace := tracer()
@@ -51,14 +49,6 @@ func breakParagraph(khp search.Paragraph, layout khipu.Params, params *Parameter
 			trace.Debugf("_______________ %d/%v ___________________", i, k)
 		}
 		seg.append(k)
-		// The first visible item of a line defines the carry origin. If we later
-		// have to commit an earlier checkpoint, reset() restores exactly the
-		// already scanned material after that checkpoint as the seed of the next
-		// line.
-		if firstInLine && !isDiscardable(k) {
-			seg.trackcarry()
-			firstInLine = false
-		}
 		linelen := parshape.LineLength(int32(len(breakpoints) + 1))
 		if err := search.WidthError(parshape); err != nil {
 			return nil, err
@@ -92,7 +82,6 @@ func breakParagraph(khp search.Paragraph, layout khipu.Params, params *Parameter
 					Variant: cand.Variant,
 				})
 				*seg = nextSeg
-				firstInLine = !seg.seenContent
 				lastFeasible = noinx
 				lastFeasibleWidth = linebreak.WSS{}
 				continue
@@ -110,60 +99,43 @@ func breakParagraph(khp search.Paragraph, layout khipu.Params, params *Parameter
 			// and then honor the forced break on the following line.
 			if segw.Min > linelen && lastFeasible >= 0 {
 				breakpoints = append(breakpoints, lastFeasible)
-				seg.reset()
-				firstInLine = !seg.seenContent
+				// Revisit uncommitted material against the next line's width.
+				// A carried oversized word may have a usable discretionary
+				// there even though it could not fit after the old prefix.
+				i = lastFeasible
+				seg.clear()
 				lastFeasible = noinx
+				lastFeasibleWidth = linebreak.WSS{}
+				continue
 			}
 			breakpoints = append(breakpoints, i)
 			seg.clear()
-			firstInLine = true
 			lastFeasible = noinx
 			continue
 		}
 		if segw.Min > linelen {
 			// A candidate that cannot shrink enough no longer fits this line. The
 			// first-fit decision is therefore to commit the last acceptable
-			// checkpoint and continue with the carried post-break material.
+			// checkpoint and reconsider the unaccepted source on the next line.
 			if lastFeasible >= 0 {
 				breakpoints = append(breakpoints, lastFeasible)
-				seg.reset()
-				firstInLine = !seg.seenContent
+				i = lastFeasible
+				seg.clear()
 				lastFeasible = noinx
 				lastFeasibleWidth = linebreak.WSS{}
+				continue
 			} else {
 				if trace.GetTraceLevel() >= tracing.LevelInfo {
 					trace.Infof("Overfull box at line %d", len(breakpoints)+1)
 				}
 				breakpoints = append(breakpoints, i)
 				seg.clear()
-				firstInLine = true
 				lastFeasibleWidth = linebreak.WSS{}
 			}
-			// The current candidate has already been scanned into the carry.
-			// After committing the old checkpoint it may fit the next line;
-			// retain it there instead of losing a legal break until later overflow.
-			if breakpoints[len(breakpoints)-1] != i {
-				nextWidth := seg.width(layout)
-				if err := nextWidth.Err(); err != nil {
-					return nil, err
-				}
-				nextLength := parshape.LineLength(int32(len(breakpoints) + 1))
-				if err := search.WidthError(parshape); err != nil {
-					return nil, err
-				}
 
-				if nextWidth.Min <= nextLength {
-					seg.trackcarry()
-					lastFeasible = i
-					lastFeasibleWidth = nextWidth
-				}
-			}
 			continue
 		}
-		// Every non-overflowing candidate becomes the new checkpoint. carry then
-		// starts after this breakpoint candidate, ready in case a later knot
-		// forces the line to break here.
-		seg.trackcarry()
+		// Remember the last feasible material boundary.
 		lastFeasible = i
 		lastFeasibleWidth = segw
 	}

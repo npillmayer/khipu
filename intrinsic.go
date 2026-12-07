@@ -23,10 +23,13 @@ type AtomicIntrinsic struct {
 	MinAdvance, MaxAdvance dimen.DU
 }
 
-// MeasureRequest supplies exactly one range per attached occurrence, in any ID
-// order. The operation consumes the slice without retaining caller-owned storage.
+// MeasureRequest supplies exactly one range per unconsumed atomic occurrence,
+// in any ID order. Prefix, when nonnil, selects its exact remaining material,
+// including pending discretionary carry. Consumed occurrences must be omitted.
+// Requests and checkpoints are never modified or retained by measurement.
 type MeasureRequest struct {
 	Atomics []AtomicIntrinsic
+	Prefix  *BreakCheckpoint
 }
 
 // MeasureIntrinsic evaluates prepared natural advances without binding,
@@ -47,7 +50,7 @@ type MeasureRequest struct {
 // batches survive failed trials, and intrinsic rejection never poisons layout's
 // cache. Borrowed source/styles/services must remain stable.
 func MeasureIntrinsic(prepared *Khipu, discovery *Discovery, request MeasureRequest) (IntrinsicWidths, error) {
-	if !discovery.validFor(prepared) || prepared.KnotCount() == 0 || prepared.material.paragraph == nil || prepared.KnotCount() != len(prepared.material.shaping.sources) || len(request.Atomics) != len(prepared.atomicIDs) {
+	if !discovery.validFor(prepared) || prepared.KnotCount() == 0 || prepared.material.paragraph == nil || prepared.KnotCount() != len(prepared.material.shaping.sources) {
 		return IntrinsicWidths{}, ErrIllegalArguments
 	}
 	if prepared.hyphenation != NoHyphenation && prepared.hyphenation != ExplicitHyphenation {
@@ -62,6 +65,25 @@ func MeasureIntrinsic(prepared *Khipu, discovery *Discovery, request MeasureRequ
 		last.Pos != prepared.material.paragraph.Offset+end || source.atomic != 0 || source.source.byteStart != end || source.source.byteEnd != end {
 		return IntrinsicWidths{}, fmt.Errorf("%w: missing prepared paragraph trailer", ErrIllegalArguments)
 	}
+	start := 0
+	var carry *KnotCore
+	if cp := request.Prefix; cp != nil {
+		if cp.material != prepared || cp.resume.NextKnot < 0 || cp.resume.NextKnot > prepared.KnotCount() {
+			return IntrinsicWidths{}, ErrIllegalArguments
+		}
+		start = cp.resume.NextKnot
+		if cp.resume.Carry != (AlternativeID{}) {
+			a := cp.replacements[cp.resume.Carry]
+			if a == nil || start == 0 || cp.resume.Carry.Source != start-1 {
+				return IntrinsicWidths{}, ErrIllegalArguments
+			}
+			post := a.postCore
+			// Carry keeps the original after-textbox boundary, including when
+			// its spelling or advance is empty. Do not rediscover this split.
+			post.Penalty = prepared.material.planes.knot(start - 1).Penalty
+			carry = &post
+		}
+	}
 	atoms := make(map[contracts.AtomicID]AtomicIntrinsic, len(request.Atomics))
 	for _, atom := range request.Atomics {
 		_, duplicate := atoms[atom.ID]
@@ -70,49 +92,85 @@ func MeasureIntrinsic(prepared *Khipu, discovery *Discovery, request MeasureRequ
 		}
 		atoms[atom.ID] = atom
 	}
-	var rawMin, rawMax int64
-	// Validate all requested identities before consulting any explicit services.
-	for i := 0; i < prepared.KnotCount(); i++ {
+	// Validate all suffix identities before any discretionary discovery.
+	count := 0
+	for i := start; i < trailer; i++ {
 		if id := prepared.material.shaping.sources[i].atomic; id != 0 {
 			if _, ok := atoms[id]; !ok {
 				return IntrinsicWidths{}, fmt.Errorf("%w: missing atomic intrinsic range for %d", ErrIllegalArguments, id)
 			}
+			count++
 		}
 	}
-	if prepared.hyphenation == ExplicitHyphenation {
-		var err error
-		rawMin, err = prepared.explicitMinContent(discovery, trailer, atoms)
+	if count != len(atoms) {
+		return IntrinsicWidths{}, fmt.Errorf("%w: extraneous or consumed atomic intrinsic range", ErrIllegalArguments)
+	}
+	var minimum, maximum int64
+	var minSpan, maxSpan []KnotCore
+	finish := func(span *[]KnotCore, widest *int64) error {
+		w, err := intrinsicKnotSpan(*span, nil)
 		if err != nil {
+			return err
+		}
+		*widest = max(*widest, w)
+		*span = (*span)[:0]
+		return nil
+	}
+	appendKnot := func(lo, hi KnotCore) error {
+		minSpan, maxSpan = append(minSpan, lo), append(maxSpan, hi)
+		if lo.Penalty < MaxPenalty {
+			if err := finish(&minSpan, &minimum); err != nil {
+				return err
+			}
+		}
+		if hi.Penalty <= MaxMerit {
+			if err := finish(&maxSpan, &maximum); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if carry != nil {
+		if err := appendKnot(*carry, *carry); err != nil {
 			return IntrinsicWidths{}, err
 		}
 	}
-	minStart, maxStart := 0, 0
-	for i := 0; i < prepared.KnotCount(); i++ {
-		knot := prepared.material.planes.knot(i)
-		limit := min(i+1, trailer) // Exclude only the validated generated trailer.
-		if prepared.hyphenation == NoHyphenation && knot.Penalty < MaxPenalty {
-			width, err := prepared.intrinsicSpan(minStart, limit, atoms, false)
-			if err != nil {
-				return IntrinsicWidths{}, err
-			}
-			rawMin = max(rawMin, width)
-			minStart = i + 1
+	for i := start; i < trailer; i++ {
+		lo := prepared.material.planes.knot(i)
+		hi := lo
+		if id := prepared.material.shaping.sources[i].atomic; id != 0 {
+			lo.W, hi.W = atoms[id].MinAdvance, atoms[id].MaxAdvance
 		}
-		if knot.Penalty <= MaxMerit {
-			width, err := prepared.intrinsicSpan(maxStart, limit, atoms, true)
+		if prepared.hyphenation == ExplicitHyphenation && lo.Kind == KTTextBox {
+			batch, err := discovery.alternatives(i, true)
 			if err != nil {
 				return IntrinsicWidths{}, err
 			}
-			rawMax = max(rawMax, width)
-			maxStart = i + 1
+			for _, replacement := range batch.alternatives {
+				if replacement.preCore.Penalty >= MaxPenalty {
+					continue
+				}
+				minSpan = append(minSpan, KnotCore{Kind: KTTextBox, W: replacement.preCore.W})
+				if err := finish(&minSpan, &minimum); err != nil {
+					return IntrinsicWidths{}, err
+				}
+				lo = KnotCore{Kind: KTTextBox, W: replacement.postCore.W, Penalty: lo.Penalty}
+			}
+		}
+		if err := appendKnot(lo, hi); err != nil {
+			return IntrinsicWidths{}, err
 		}
 	}
-	minimum := max(int64(0), rawMin)
-	maximum := max(minimum, rawMax)
+	if err := finish(&minSpan, &minimum); err != nil {
+		return IntrinsicWidths{}, err
+	}
+	if err := finish(&maxSpan, &maximum); err != nil {
+		return IntrinsicWidths{}, err
+	}
+	minimum, maximum = max(int64(0), minimum), max(minimum, maximum)
 	if maximum >= int64(dimen.Fil) {
 		return IntrinsicWidths{}, fmt.Errorf("%w: intrinsic width outside finite domain", ErrIllegalArguments)
 	}
-
 	return IntrinsicWidths{MinContent: dimen.DU(minimum), MaxContent: dimen.DU(maximum)}, nil
 }
 
@@ -120,23 +178,6 @@ func MeasureIntrinsic(prepared *Khipu, discovery *Discovery, request MeasureRequ
 // completed widths for intrinsic normalization. Two passes avoid assuming that
 // signed prefix widths grow monotonically or rearranging additions across neutral
 // retained material. Each knot is visited a bounded number of times per query.
-func (p *Khipu) intrinsicSpan(start, end int, atoms map[contracts.AtomicID]AtomicIntrinsic, maximum bool) (int64, error) {
-	knots := make([]KnotCore, end-start)
-	for i := range knots {
-		knots[i] = p.material.planes.knot(start + i)
-	}
-	return intrinsicKnotSpan(knots, func(i int) dimen.DU {
-		if id := p.material.shaping.sources[start+i].atomic; id != 0 {
-			if maximum {
-				return atoms[id].MaxAdvance
-			}
-			return atoms[id].MinAdvance
-		}
-		return p.material.planes.w[start+i]
-	})
-}
-
-// advance optionally substitutes atomic endpoints without modifying the knots.
 func intrinsicKnotSpan(knots []KnotCore, advance func(int) dimen.DU) (int64, error) {
 	first, last := len(knots), -1
 	for i, knot := range knots {
@@ -160,54 +201,6 @@ func intrinsicKnotSpan(knots []KnotCore, advance func(int) dimen.DU) (int64, err
 		}
 	}
 	return width, nil
-}
-
-// Form min-content spans in logical order; post-break carry preserves the
-// original after-textbox boundary. There is no working binding or fake geometry.
-func (p *Khipu) explicitMinContent(discovery *Discovery, trailer int, atoms map[contracts.AtomicID]AtomicIntrinsic) (int64, error) {
-	var widest int64
-	var span []KnotCore
-	finish := func() error {
-		w, err := intrinsicKnotSpan(span, nil)
-		if err != nil {
-			return err
-		}
-		widest = max(widest, w)
-		span = span[:0]
-		return nil
-	}
-	for i := 0; i < trailer; i++ {
-		knot := p.material.planes.knot(i)
-		if id := p.material.shaping.sources[i].atomic; id != 0 {
-			knot.W = atoms[id].MinAdvance
-		}
-		if knot.Kind == KTTextBox {
-			batch, err := discovery.alternatives(i, true)
-			if err != nil {
-				return 0, err
-			}
-			for _, replacement := range batch.alternatives {
-				if replacement.preCore.Penalty >= MaxPenalty {
-					continue
-				}
-				span = append(span, KnotCore{Kind: KTTextBox, W: replacement.preCore.W})
-				if err := finish(); err != nil {
-					return 0, err
-				}
-				knot = KnotCore{Kind: KTTextBox, W: replacement.postCore.W, Penalty: knot.Penalty}
-			}
-		}
-		span = append(span, knot)
-		if knot.Penalty < MaxPenalty {
-			if err := finish(); err != nil {
-				return 0, err
-			}
-		}
-	}
-	if err := finish(); err != nil {
-		return 0, err
-	}
-	return widest, nil
 }
 
 func addIntrinsicAdvance(sum, advance int64) (int64, error) {

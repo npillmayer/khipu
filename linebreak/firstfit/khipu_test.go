@@ -1,13 +1,13 @@
 package firstfit
 
 import (
-	"github.com/npillmayer/khipu/internal/search"
-	"github.com/npillmayer/khipu/internal/testsupport"
 	"slices"
 	"testing"
 
 	"github.com/npillmayer/khipu"
 	"github.com/npillmayer/khipu/dimen"
+	"github.com/npillmayer/khipu/internal/search"
+	"github.com/npillmayer/khipu/internal/testsupport"
 	"github.com/npillmayer/khipu/linebreak"
 )
 
@@ -312,26 +312,6 @@ func TestSegmentStateWidthTrimsBothEdges(t *testing.T) {
 
 	if got := seg.width(params); got.W != 20*dimen.BP {
 		t.Fatalf("expected effective width 20bp, got %v", got)
-	}
-}
-
-func TestSegmentStateResetRestoresCarryTrimState(t *testing.T) {
-	seg := &segmentState{}
-	seg.append(knot(20, 20, 20, -100, khipu.KTTextBox))
-	seg.trackcarry()
-	seg.append(knot(5, 5, 5, -100, khipu.KTGlue))
-	seg.append(knot(20, 20, 20, -100, khipu.KTTextBox))
-
-	seg.reset()
-
-	if seg.length.W != 25*dimen.BP {
-		t.Fatalf("expected carried segment width 25bp, got %v", seg.length)
-	}
-	if seg.leadingTrim.W != 5*dimen.BP {
-		t.Fatalf("expected carried leading trim 5bp, got %v", seg.leadingTrim)
-	}
-	if !seg.seenContent {
-		t.Fatalf("expected carried segment to retain content state")
 	}
 }
 

@@ -30,7 +30,7 @@ func intrinsicPrepare(t *testing.T, owner *Khipukamayuq, text string, options Pr
 			anchors = append(anchors, contracts.AtomicAnchor{ID: contracts.AtomicID(len(anchors) + 1), ByteOffset: uint64(offset)})
 		}
 	}
-	p, err := owner.PrepareParagraphFixture(ParagraphInput{preparationParagraph(t, text), anchors}, options)
+	p, err := owner.PrepareParagraphFixture(ParagraphInput{Paragraph: preparationParagraph(t, text), Atomics: anchors}, options)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +133,7 @@ func TestIntrinsicSignedDomain(t *testing.T) {
 			}
 			owner := intrinsicOwner()
 			p := intrinsicPrepare(t, owner, text, PrepareOptions{AtomicBoundaries: bounds})
-			got, err := owner.MeasureIntrinsicFixture(p, MeasureRequest{tc.values})
+			got, err := owner.MeasureIntrinsicFixture(p, MeasureRequest{Atomics: tc.values})
 			if tc.bad {
 				if got != (IntrinsicWidths{}) || !errors.Is(err, ErrIllegalArguments) {
 					t.Fatal(got, err)
@@ -150,7 +150,7 @@ func TestIntrinsicSignedDomain(t *testing.T) {
 func TestIntrinsicMinOverflowDespiteNegativeMaxSuffix(t *testing.T) {
 	owner := intrinsicOwner()
 	p := intrinsicPrepare(t, owner, "\uFFFC\uFFFC\uFFFC", PrepareOptions{AtomicBoundaries: []AtomicBoundary{{3, ProhibitBoundary}, {6, AllowBoundary}}})
-	request := MeasureRequest{[]AtomicIntrinsic{{1, 1500000000, 1500000000}, {2, 1500000000, 1500000000}, {3, -1500000000, -1500000000}}}
+	request := MeasureRequest{Atomics: []AtomicIntrinsic{{1, 1500000000, 1500000000}, {2, 1500000000, 1500000000}, {3, -1500000000, -1500000000}}}
 	if got, err := owner.MeasureIntrinsicFixture(p, request); got != (IntrinsicWidths{}) || !errors.Is(err, ErrIllegalArguments) {
 		t.Fatal("out-of-domain min-content hidden by signed max-content", got, err)
 	}
@@ -215,12 +215,12 @@ func TestIntrinsicNeutralAndTrimSemantics(t *testing.T) {
 func TestIntrinsicValidationAndRecovery(t *testing.T) {
 	owner := intrinsicOwner()
 	p := intrinsicPrepare(t, owner, "\uFFFC\uFFFC", PrepareOptions{})
-	valid := MeasureRequest{[]AtomicIntrinsic{{2, 30, 40}, {1, 10, 20}}}
+	valid := MeasureRequest{Atomics: []AtomicIntrinsic{{2, 30, 40}, {1, 10, 20}}}
 	for _, atoms := range [][]AtomicIntrinsic{
 		nil, {{1, 10, 20}}, {{1, 10, 20}, {2, 30, 40}, {3, 1, 2}}, {{0, 10, 20}, {2, 30, 40}}, {{1, 10, 20}, {1, 30, 40}}, {{1, 10, 20}, {9, 30, 40}},
 		{{1, 20, 10}, {2, 30, 40}}, {{1, -dimen.Fil, 0}, {2, 30, 40}}, {{1, 0, dimen.Fil}, {2, 30, 40}}, {{1, dimen.Fill, dimen.Fill}, {2, 30, 40}},
 	} {
-		got, err := owner.MeasureIntrinsicFixture(p, MeasureRequest{atoms})
+		got, err := owner.MeasureIntrinsicFixture(p, MeasureRequest{Atomics: atoms})
 		if got != (IntrinsicWidths{}) || !errors.Is(err, ErrIllegalArguments) {
 			t.Fatal(atoms, got, err)
 		}
@@ -259,7 +259,7 @@ func TestIntrinsicNoServicesOrMutation(t *testing.T) {
 		knots := slices.Clone(p.knots)
 		glyphs := slices.Clone(p.shaping.glyphs)
 		for range 3 {
-			got, err := owner.MeasureIntrinsicFixture(p, MeasureRequest{[]AtomicIntrinsic{{1, 10, 30}}})
+			got, err := owner.MeasureIntrinsicFixture(p, MeasureRequest{Atomics: []AtomicIntrinsic{{1, 10, 30}}})
 			if mode == NoHyphenation {
 				if err != nil {
 					t.Fatal(err)

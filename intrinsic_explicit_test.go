@@ -100,7 +100,7 @@ func TestExplicitIntrinsicNeighborsAndSignedAtoms(t *testing.T) {
 	for _, tc := range []struct{ prefix, suffix, min, max dimen.DU }{
 		{3, 6, 18, 29}, {-10, 6, 16, 16}, {3, -20, 18, 18},
 	} {
-		got, err := o.MeasureIntrinsicFixture(p, MeasureRequest{[]AtomicIntrinsic{{1, tc.prefix * dimen.BP, tc.prefix * dimen.BP}, {2, tc.suffix * dimen.BP, tc.suffix * dimen.BP}}})
+		got, err := o.MeasureIntrinsicFixture(p, MeasureRequest{Atomics: []AtomicIntrinsic{{1, tc.prefix * dimen.BP, tc.prefix * dimen.BP}, {2, tc.suffix * dimen.BP, tc.suffix * dimen.BP}}})
 		if err != nil || got != (IntrinsicWidths{tc.min * dimen.BP, tc.max * dimen.BP}) {
 			t.Fatal(tc, got, err)
 		}
@@ -109,7 +109,7 @@ func TestExplicitIntrinsicNeighborsAndSignedAtoms(t *testing.T) {
 		t.Fatal("base mutated or cache not reused")
 	}
 	// Max-content can be finite while the pre-break prefix overflows the domain.
-	got, err := o.MeasureIntrinsicFixture(p, MeasureRequest{[]AtomicIntrinsic{{1, dimen.Fil - 1, dimen.Fil - 1}, {2, -100 * dimen.BP, -100 * dimen.BP}}})
+	got, err := o.MeasureIntrinsicFixture(p, MeasureRequest{Atomics: []AtomicIntrinsic{{1, dimen.Fil - 1, dimen.Fil - 1}, {2, -100 * dimen.BP, -100 * dimen.BP}}})
 	if got != (IntrinsicWidths{}) || !errors.Is(err, ErrIllegalArguments) {
 		t.Fatal(got, err)
 	}
@@ -192,7 +192,7 @@ func TestExplicitIntrinsicValidatesAtomicsBeforeServices(t *testing.T) {
 	o, h, shapes := explicitOwner([]HyphenationFragment{{PreBreak: "-"}})
 	p := intrinsicPrepare(t, o, "ab\u00adcd\uFFFC", PrepareOptions{Hyphenation: ExplicitHyphenation})
 	before := *shapes
-	got, err := o.MeasureIntrinsicFixture(p, MeasureRequest{[]AtomicIntrinsic{{ID: 2}}})
+	got, err := o.MeasureIntrinsicFixture(p, MeasureRequest{Atomics: []AtomicIntrinsic{{ID: 2}}})
 	if got != (IntrinsicWidths{}) || !errors.Is(err, ErrIllegalArguments) || h.calls != 0 || *shapes != before || len(p.explicit) != 0 {
 		t.Fatal(got, err)
 	}

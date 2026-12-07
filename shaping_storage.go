@@ -38,6 +38,7 @@ type storedGlyphCluster struct {
 // text can be beyond the glyph-bearing span. Glue has provenance but no box ID.
 type knotSource struct {
 	atomic     contracts.AtomicID
+	generated  contracts.GeneratedID
 	source     runSourceRange
 	breakAfter sourceBoundary
 }

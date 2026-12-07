@@ -62,6 +62,8 @@ const (
 	PostBreakMaterial
 	// ParagraphFillMaterial identifies the generated final paragraph fill.
 	ParagraphFillMaterial
+	// LeadingBoxMaterial identifies source-less leading generated content.
+	LeadingBoxMaterial
 )
 
 // FrozenKnot contains final geometry and original paragraph provenance. Flags
@@ -132,6 +134,8 @@ func (f *FrozenKhipu) Knot(index int) (FrozenKnot, bool) {
 	o := f.origins[index]
 	material := OriginalMaterial
 	switch {
+	case o.generated != 0:
+		material = LeadingBoxMaterial
 	case o.paragraphFill:
 		material = ParagraphFillMaterial
 	case o.fragment == logicalPreBreak:

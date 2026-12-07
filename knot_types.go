@@ -17,7 +17,8 @@ const (
 	KTGlue        KnotType = 1
 	KTTextBox     KnotType = 2
 	KTAtomic      KnotType = 3 // fixed-size opaque inline content, never shaped
-	KTUserDefined KnotType = 5 // clients should use custom knot types above this
+	KTGenerated   KnotType = 6 // identified zero-source leading box
+	KTUserDefined KnotType = 7 // clients should use custom knot types above this
 )
 
 // KnotFlags records knot metadata independently of kind and break penalty.
@@ -53,7 +54,7 @@ type KnotCore struct {
 // IsContent reports material that shelters adjacent spaces from line-edge
 // trimming. Atomic content counts even when its advance is zero or negative.
 func (k KnotCore) IsContent() bool {
-	return !k.IsDiscardable() && (k.Kind == KTTextBox || k.Kind == KTAtomic)
+	return !k.IsDiscardable() && (k.Kind == KTTextBox || k.Kind == KTAtomic || k.Kind == KTGenerated)
 }
 
 // String returns a compact diagnostic description of the knot's kind and width.

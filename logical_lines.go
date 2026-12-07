@@ -46,6 +46,7 @@ const (
 // their glyph coordinates belong to their stored replacement input instead.
 type logicalKnot struct {
 	atomic        contracts.AtomicID
+	generated     contracts.GeneratedID
 	core          KnotCore
 	source        runSourceRange
 	box           shapedBoxID
@@ -133,7 +134,7 @@ func materializeLogicalLines(k *freezeInput, breakpoints []int) (*logicalParagra
 			if i == at && k.Penalty[i] >= MaxPenalty {
 				return bad()
 			}
-			item := logicalKnot{atomic: k.shaping.sources[i].atomic, core: k.KnotByIndex(i), source: k.shaping.sources[i].source, box: k.boxRefs[i], origin: i}
+			item := logicalKnot{generated: k.shaping.sources[i].generated, atomic: k.shaping.sources[i].atomic, core: k.KnotByIndex(i), source: k.shaping.sources[i].source, box: k.boxRefs[i], origin: i}
 			item.paragraphFill = i == n-1
 			if err := k.validateLogicalKnot(item); err != nil {
 				return nil, err
@@ -179,6 +180,14 @@ func (k *freezeInput) logicalReplacement(at int, c DiscretionaryCandidate, pre b
 func (k *freezeInput) validateLogicalKnot(item logicalKnot) error {
 	bad := func() error { return fmt.Errorf("%w: invalid logical knot at %d", ErrIllegalArguments, item.origin) }
 	s, c := item.source, item.core
+	leadingPenalty := Penalty(0)
+	if k.paragraph.Raw().Len() == 0 {
+		leadingPenalty = MaxPenalty
+	}
+	if (c.Kind == KTGenerated) != (item.generated != 0) || (item.generated != 0 &&
+		(item.origin != 0 || s != (runSourceRange{}) || c.Len != 0 || c.IsDiscardable() || c.MinW != c.W || c.MaxW != c.W || c.W < 0 || c.Penalty != leadingPenalty || item.atomic != 0)) {
+		return bad()
+	}
 	if (c.Kind == KTAtomic) != (item.atomic != 0) || (c.Kind == KTAtomic &&
 		(c.IsDiscardable() || c.MinW != c.W || c.MaxW != c.W || c.Len != 3 || s.scalarEnd-s.scalarStart != 1)) {
 		return bad()

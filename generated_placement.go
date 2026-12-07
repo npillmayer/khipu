@@ -8,10 +8,10 @@ import (
 )
 
 // placeGenerated completes a partial knot ordering without moving or changing
-// the knots themselves. The only supported generated item is the validated
-// paragraph trailer, marked during materialization. Its physical edge follows
-// the PARAGRAPH direction, not the last text run's direction: right for LTR,
-// left for RTL. Its W/MinW/MaxW, including finite or zero fill, are untouched.
+// the knots themselves. A leading box attaches at paragraph inline-start and
+// the validated trailer at inline-end. These edges follow paragraph direction,
+// never the first or last text run. Fixed leading advance and trailer fill
+// widths are untouched.
 //
 // paragraphDir must be the direction used to resolve the source paragraph.
 // visualLines supplies it from ResolvedLevels.ParagraphDirection(). Do not infer
@@ -30,7 +30,7 @@ func (line logicalLine) placeGenerated(order *knotOrdering, paragraphDir bidi.Di
 		return bad("missing ordering or invalid paragraph direction")
 	}
 	seen := make([]bool, len(line.knots))
-	fill := -1
+	fill, leading := -1, -1
 	for group, indices := range [][]int{order.visual, order.unresolved} {
 		for _, i := range indices {
 			if i < 0 || i >= len(seen) || seen[i] {
@@ -42,6 +42,13 @@ func (line logicalLine) placeGenerated(order *knotOrdering, paragraphDir bidi.Di
 				if k.paragraphFill || k.source.byteStart >= k.source.byteEnd {
 					return bad("source-less knot already in visual mapping")
 				}
+				continue
+			}
+			if k.generated != 0 {
+				if leading >= 0 || k.origin != 0 || k.core.Kind != KTGenerated || k.core.Len != 0 || k.source != (runSourceRange{}) || k.fragment != logicalOriginal || k.box != 0 || k.paragraphFill {
+					return bad("invalid leading item")
+				}
+				leading = i
 				continue
 			}
 			if !k.paragraphFill || fill >= 0 || i != len(line.knots)-1 || k.origin != line.breakpoint ||
@@ -60,7 +67,13 @@ func (line logicalLine) placeGenerated(order *knotOrdering, paragraphDir bidi.Di
 	if fill >= 0 && paragraphDir == bidi.RightToLeft {
 		result = append(result, fill)
 	}
+	if leading >= 0 && paragraphDir == bidi.LeftToRight {
+		result = append(result, leading)
+	}
 	result = append(result, order.visual...)
+	if leading >= 0 && paragraphDir == bidi.RightToLeft {
+		result = append(result, leading)
+	}
 	if fill >= 0 && paragraphDir == bidi.LeftToRight {
 		result = append(result, fill)
 	}

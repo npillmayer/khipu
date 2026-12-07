@@ -3,6 +3,7 @@ package khipu
 import (
 	"context"
 	"errors"
+
 	"github.com/npillmayer/cords/styled"
 	"github.com/npillmayer/khipu/contracts"
 )
@@ -33,6 +34,13 @@ func (q *Khipukamayuq) PrepareParagraph(input ParagraphInput, options PrepareOpt
 		(options.Hyphenation != NoHyphenation && nilRunService(q.env.hyphenator)) {
 		return nil, nil, ErrIllegalArguments
 	}
+	var leading LeadingBox
+	if input.Leading != nil {
+		leading = *input.Leading
+		if !leading.valid() {
+			return nil, nil, ErrIllegalArguments
+		}
+	}
 	cfg := q.env.streaming
 	if cfg == nil || cfg.NewShaper == nil || nilRunService(cfg.Resolver) {
 		return nil, nil, ErrIllegalArguments
@@ -51,6 +59,9 @@ func (q *Khipukamayuq) PrepareParagraph(input ParagraphInput, options PrepareOpt
 	compiled, err := compileCandidateParagraph(candidates)
 	if err != nil {
 		return nil, nil, err
+	}
+	if leading.ID != 0 {
+		compiled.prependLeading(leading)
 	}
 	k := &Khipu{id: IncarnationID{new(incarnationToken)}, material: compiled, hyphenation: options.Hyphenation, atomicSlots: make(map[contracts.AtomicID]int)}
 	for _, s := range compiled.shaping.sources {
