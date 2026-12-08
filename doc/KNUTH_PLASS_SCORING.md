@@ -129,6 +129,10 @@ state discussed in [the fitness proposal](history/SCORING_DESIGNS.md#future-work
 
 ### 4. Overfull fallback is still a local policy, not a TeX-faithful detail
 
+Source-backed `KTHardBreak` endpoints accept short lines even without stretch;
+unused horizontal space at an explicit LF does not require fallback. This does
+not change generic forced penalties or overfull geometry.
+
 In the final pass, when the horizon is about to drain or no acceptable line
 reaches a mandatory boundary, the breaker inserts a fallback with
 `AwfulDemerits`. Earlier passes fail normally and trigger the next pass. Mandatory

@@ -11,7 +11,7 @@ import (
 // glue usually disappears during trimAndMeasure, but its source still needs
 // bidi treatment. Width, elasticity and KFDiscardable are not L1 criteria.
 //
-// Only a contiguous source-glue suffix qualifies. The validated paragraph
+// A contiguous source-glue/LF suffix qualifies. The validated paragraph
 // trailer has no source and is ignored; other zero-source items, textboxes
 // (including silent replacements), kerns and unexplained source gaps stop the
 // scan. Clip to the line's exact source coverage, since a suppressed marker may
@@ -25,10 +25,10 @@ func (line logicalLine) trailingGlueL1(trailer int) sourceByteInterval {
 	from := line.byteEnd
 	for i := len(line.knots) - 1; i >= 0; i-- {
 		item := line.knots[i]
-		if item.fragment == logicalOriginal && item.origin == trailer {
+		if item.fragment == logicalOriginal && item.origin == trailer && item.core.Kind != KTHardBreak {
 			continue
 		}
-		if item.fragment != logicalOriginal || item.core.Kind != KTGlue {
+		if item.fragment != logicalOriginal || item.core.Kind != KTGlue && item.core.Kind != KTHardBreak {
 			break
 		}
 		start := max(item.source.byteStart, line.byteStart)
@@ -48,7 +48,7 @@ func (line logicalLine) trailingGlueL1(trailer int) sourceByteInterval {
 // permute knots or place generated fill/skips. All positions remain relative to
 // the original paragraph, including source which was trimmed from visible lines.
 //
-// Clone once per attempt, then Split -> ApplyL1 -> Reorder. Neither the original
+// Extract each line from the shared analysis, then ApplyL1 -> Reorder. Neither the original
 // paragraph resolution nor materialized knots are mutated, even on failure.
 // The result is private until every line succeeds. Source, styles and arena data
 // must remain stable under logicalParagraph's ownership contract.
@@ -56,7 +56,7 @@ func (p *logicalParagraph) lineOrderings() ([]*bidi.Ordering, error) {
 	bad := func() ([]*bidi.Ordering, error) {
 		return nil, fmt.Errorf("%w: inconsistent logical-line bidi input", ErrIllegalArguments)
 	}
-	if p == nil || p.paragraph == nil || p.paragraph.BidiLevels() == nil || len(p.lines) == 0 {
+	if p == nil || p.paragraph == nil || p.paragraph.BidiAnalysis() == nil || len(p.lines) == 0 {
 		return bad()
 	}
 	length := p.paragraph.Raw().Len()
@@ -74,12 +74,11 @@ func (p *logicalParagraph) lineOrderings() ([]*bidi.Ordering, error) {
 	if start != length {
 		return bad()
 	}
-	remaining := p.paragraph.BidiLevels().Clone()
 	orders := make([]*bidi.Ordering, 0, len(p.lines))
 	for i, line := range p.lines {
-		levels := remaining
-		if i < len(p.lines)-1 {
-			levels, remaining = remaining.Split(line.byteEnd, false)
+		levels, err := p.paragraph.BidiAnalysis().Line(line.byteStart, line.byteEnd)
+		if err != nil {
+			return nil, fmt.Errorf("khipu: line %d bidi scope: %w", i+1, err)
 		}
 		if r := line.l1Glue; r != (sourceByteInterval{}) {
 			if err := levels.ApplyL1(r.from, r.to); err != nil {

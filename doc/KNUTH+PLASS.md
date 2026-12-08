@@ -45,9 +45,8 @@ func NewTolerantParameters() *Parameters
 ```
 
 **Input.** A paragraph produced by `Khipukamayuq.EncodeParagraph`, or an
-equivalent hand-built `Khipu`. Its last knot must be the paragraph fill: a
-non-discardable glue knot carrying the mandatory-break penalty
-`InfinityMerits`. The breaker identifies the paragraph end by this last knot;
+equivalent hand-built `Khipu`. Its last knot is generated paragraph fill or a source-backed terminal
+`KTHardBreak`, carrying the mandatory-break penalty `InfinityMerits`. The breaker identifies the paragraph end by this last knot;
 it never appends a trailer itself.
 
 **Geometry.** Line shape and side skips come from `layout` (`khipu.Params`).

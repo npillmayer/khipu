@@ -178,6 +178,35 @@ base/replacement stream before shaping. OpenType compatibility checks remain in
 the typography adapter, never forwarded to `opentype/otshape`. Failures publish no
 partial material or replacement pair and join producers before cleanup.
 
+## Explicit source line breaks
+
+Preserved LF (U+000A) in `styled.Paragraph` becomes a `KTHardBreak`: a
+source-bearing, non-discardable knot with zero advance and no stretch/shrink.
+LF is excluded before style/font resolution and shaping, separates shaping runs,
+and keeps original byte/scalar and feature origins. Consecutive and leading
+controls remain distinct. A final LF terminates the paragraph without appending
+an EOF-only line; ordinary paragraphs still end in generated fill.
+
+Both breakers, intrinsic measurement, checkpoints and freezing preserve these
+boundaries. Knuth–Plass accepts short explicit-break lines without requiring
+stretch or emergency fallback; genuinely overfull material keeps existing policy.
+`FrozenLine.HardBreak` identifies the consumed control separately from glyph
+coverage. `FrozenKnot.Kind` and `Source` retain it; `CopyText` returns false.
+Controls attach at inline-end and never require a glyph or a font lookup on export.
+
+For `"A\n\nB"`, line consumption is `[0,2)`, `[2,3)`, `[3,4)`; checkpoint
+selection commits each LF with its terminating line. Width changes affect only
+the unaccepted suffix. Khipu's empty-input EOF bookkeeping remains unchanged;
+empty-vlist suppression and blank-line struts belong to typography.
+
+This implements LF material, not CSS whitespace admission, tab stops, `<br>` or
+other Unicode separator policy. Khipu consumes `styled.Paragraph.BidiAnalysis()`:
+logical segments fence shaping, and `Analysis.Line` supplies independent working
+levels for selected lines in original source coordinates. Each LF ends a Unicode
+bidi scope, not the owning layout paragraph. CSS adapters supply continuing
+isolates; typography supplies source-style blank-line metrics. Markup callbacks
+are released after paragraph construction. The loader remains normal-only. See the [explicit-break fixtures](testdata/whitespace/README.md).
+
 ## Development and migration status
 
 Go 1.27.4; `go.mod` currently replaces `cords` and `uax` with sibling checkouts.

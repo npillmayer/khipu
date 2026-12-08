@@ -56,14 +56,16 @@ func MeasureIntrinsic(prepared *Khipu, discovery *Discovery, request MeasureRequ
 	if prepared.hyphenation != NoHyphenation && prepared.hyphenation != ExplicitHyphenation {
 		return IntrinsicWidths{}, fmt.Errorf("%w: automatic intrinsic hyphenation", ErrUnsupportedPolicy)
 	}
-	// The compiler always appends this generated trailer. Validate that identity;
-	// no other zero-source or zero-width knot is excluded from measurement.
+	// The final boundary is generated fill or an LF control. Only generated
+	// fill is excluded; zero-width source controls still partition measurement.
 	trailer := prepared.KnotCount() - 1
 	last, source := prepared.material.planes.knot(trailer), prepared.material.shaping.sources[trailer]
 	end := prepared.material.paragraph.Raw().Len()
-	if last.Kind != KTGlue || last.IsDiscardable() || last.Penalty > MaxMerit || last.Len != 0 ||
-		last.Pos != prepared.material.paragraph.Offset+end || source.atomic != 0 || source.source.byteStart != end || source.source.byteEnd != end {
+	if !validParagraphEnd(last, source, prepared.material.paragraph.Offset, end) {
 		return IntrinsicWidths{}, fmt.Errorf("%w: missing prepared paragraph trailer", ErrIllegalArguments)
+	}
+	if last.Kind == KTHardBreak {
+		trailer++ // source controls participate; only generated fill is excluded
 	}
 	start := 0
 	var carry *KnotCore

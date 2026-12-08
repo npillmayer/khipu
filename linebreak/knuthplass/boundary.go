@@ -75,7 +75,7 @@ func (kp *linebreaker) processKnot(khp search.Paragraph, last kinx) (bool, error
 			}
 		}
 	}
-	if k.Penalty < InfinityDemerits && !kp.finishBoundary(last, k.Penalty) {
+	if k.Penalty < InfinityDemerits && !kp.finishBoundary(last, k) {
 		return false, nil
 	}
 	if kp.compactUniform {
@@ -181,7 +181,8 @@ func (kp *linebreaker) considerFallback(best *fallbackChoice, ev lineEvaluation,
 // while its source still exists. Only then delete working states. The terminal
 // bucket survives for collection; all other buckets stop at a forced boundary.
 // False means the pass has no solution, not an operational error.
-func (kp *linebreaker) finishBoundary(last kinx, penalty khipu.Penalty) bool {
+func (kp *linebreaker) finishBoundary(last kinx, knot khipu.KnotCore) bool {
+	penalty := knot.Penalty
 	to := PlainBreak(last)
 	forced := penalty <= InfinityMerits
 	if forced {
@@ -198,6 +199,11 @@ func (kp *linebreaker) finishBoundary(last kinx, penalty khipu.Penalty) bool {
 			continue
 		}
 		for _, ev := range kp.evaluateCandidates(from, penalty) {
+			if knot.Kind == khipu.KTHardBreak && forced && ev.disposition != lineOverfull && ev.ratio >= 0 {
+				// The author ended this line; missing stretch is not infeasibility.
+				ev.disposition, ev.badness = lineAccepted, 0
+				ev.demerits = calcDemerits(0, penalty, kp.params)
+			}
 			kp.considerFallback(&fallback, ev, to)
 			if ev.accepted() {
 				c := ev.lineCost().cost

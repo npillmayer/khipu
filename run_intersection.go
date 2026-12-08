@@ -30,12 +30,12 @@ type runIntersection struct {
 // Omitted controls leave source gaps, but still count toward scalar positions.
 // Errors return no partial result. This stage does not decide grapheme safety.
 func intersectParagraphRuns(para *styled.Paragraph) ([]runIntersection, error) {
-	if para == nil || para.BidiLevels() == nil {
+	if para == nil || para.BidiAnalysis() == nil {
 		return nil, fmt.Errorf("khipu: intersection requires a resolved paragraph")
 	}
 	length := para.Raw().Len()
 	scan := sourceScalarScanner{reader: bufio.NewReader(para.Reader())}
-	next, stop := iter.Pull(para.BidiLevels().LogicalSegments())
+	next, stop := iter.Pull(para.BidiAnalysis().LogicalSegments())
 	defer stop()
 	var previousEnd uint64
 	readSegment := func() (bidi.Segment, bool, error) {

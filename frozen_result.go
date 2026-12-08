@@ -40,6 +40,9 @@ const (
 // Badness is rounded 100*abs(Ratio)^3 capped at 10000; overfull is always 10000.
 // FillOrder is zero or a dimen.Fil/Fill/Filll sentinel, never an assigned width.
 type FrozenLine struct {
+	// HardBreak is the consumed LF source range, separate from glyph coverage.
+	// Its empty zero value means this line did not end at an explicit LF.
+	HardBreak                    SourceRange
 	FirstKnot, KnotCount         int
 	Width, TargetWidth, Residual dimen.DU
 	LeftSkip, RightSkip          dimen.DU
@@ -120,7 +123,7 @@ func (f *FrozenKhipu) Line(index int) (FrozenLine, bool) {
 	} else if a.fit == widthOverfull {
 		fit = FitOverfull
 	}
-	return FrozenLine{FirstKnot: l.content.start, KnotCount: l.content.end - l.content.start,
+	return FrozenLine{HardBreak: publicSource(l.hardBreak), FirstKnot: l.content.start, KnotCount: l.content.end - l.content.start,
 		Width: l.width, TargetWidth: a.target, Residual: a.residual, LeftSkip: l.leftSkip, RightSkip: l.rightSkip,
 		Source: ByteRange{l.byteStart, l.byteEnd}, Fit: fit, Ratio: a.ratio, Badness: a.badness, FillOrder: a.fill}, true
 }

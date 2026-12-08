@@ -118,7 +118,7 @@ func TestLineOrderingsApplyTrailingGlueL1(t *testing.T) {
 					t.Fatal("trailing glue was not trimmed")
 				}
 			}
-			before := para.BidiLevels().Clone()
+			before := snapshotBidi(para.BidiAnalysis())
 			cores := slices.Clone(p.lines[0].knots)
 			orders, err := p.lineOrderings()
 			if err != nil || len(orders) != 2 {
@@ -133,7 +133,7 @@ func TestLineOrderingsApplyTrailingGlueL1(t *testing.T) {
 			if !found {
 				t.Fatal("trailing glue did not reset to paragraph direction", orderingSegments(orders[0]))
 			}
-			if !reflect.DeepEqual(before, para.BidiLevels()) || !reflect.DeepEqual(cores, p.lines[0].knots) {
+			if !reflect.DeepEqual(before, snapshotBidi(para.BidiAnalysis())) || !reflect.DeepEqual(cores, p.lines[0].knots) {
 				t.Fatal("mutated input")
 			}
 			again, err := p.lineOrderings()
@@ -141,7 +141,10 @@ func TestLineOrderingsApplyTrailingGlueL1(t *testing.T) {
 				t.Fatal("ordering not repeatable", err)
 			}
 			// Show this is a real reset, not merely a check of unchanged output.
-			unreset, _ := para.BidiLevels().Clone().Split(tc.end, false)
+			unreset, err := para.BidiAnalysis().Line(0, tc.end)
+			if err != nil {
+				t.Fatal(err)
+			}
 			for s := range unreset.LogicalSegments() {
 				if s.From <= tc.from && s.To >= tc.end && s.Dir == tc.dir {
 					t.Fatal("fixture's spaces already had paragraph direction")
@@ -239,7 +242,7 @@ func TestLineOrderingsSuccessiveSplitsInsideIsolate(t *testing.T) {
 	_, k := logicalTestParagraph(t, "A \u2067אב  גד  הו\u2069 Z ")
 	p := l1Materialized(t, k, 11, 17)
 	want := []sourceByteInterval{{9, 11}, {15, 17}, {26, 27}}
-	before := k.paragraph.BidiLevels().Clone()
+	before := snapshotBidi(k.paragraph.BidiAnalysis())
 	orders, err := p.lineOrderings()
 	if err != nil || len(orders) != len(want) {
 		t.Fatal(orders, err)
@@ -259,7 +262,7 @@ func TestLineOrderingsSuccessiveSplitsInsideIsolate(t *testing.T) {
 		}
 	}
 	again, err := p.lineOrderings()
-	if err != nil || !reflect.DeepEqual(orders, again) || !reflect.DeepEqual(before, k.paragraph.BidiLevels()) {
+	if err != nil || !reflect.DeepEqual(orders, again) || !reflect.DeepEqual(before, snapshotBidi(k.paragraph.BidiAnalysis())) {
 		t.Fatal("successive isolate splits consumed input", err)
 	}
 }
@@ -269,7 +272,7 @@ func TestLineOrderingsRejectInvalidInput(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			_, k := logicalTestParagraph(t, "aa bb ")
 			p := l1Materialized(t, k, 3)
-			before := k.paragraph.BidiLevels().Clone()
+			before := snapshotBidi(k.paragraph.BidiAnalysis())
 			switch mode {
 			case "nil":
 				p = nil
@@ -297,7 +300,7 @@ func TestLineOrderingsRejectInvalidInput(t *testing.T) {
 			if got, err := p.lineOrderings(); got != nil || !errors.Is(err, ErrIllegalArguments) {
 				t.Fatal(got, err)
 			}
-			if !reflect.DeepEqual(before, k.paragraph.BidiLevels()) {
+			if !reflect.DeepEqual(before, snapshotBidi(k.paragraph.BidiAnalysis())) {
 				t.Fatal("failed ordering consumed original")
 			}
 		})

@@ -48,6 +48,7 @@ type FrozenKhipu struct {
 // adjustment retains target, residual and quality; width is the actual assigned
 // total and need not equal target on overfull or unstretchable underfull lines.
 type frozenLine struct {
+	hardBreak           runSourceRange
 	content             arenaRange
 	leftSkip, rightSkip dimen.DU
 	width               dimen.DU
@@ -110,7 +111,11 @@ func (p *geometryParagraph) freeze() (*FrozenKhipu, error) {
 			return nil, fmt.Errorf("freeze line %d: %w", i+1, err)
 		}
 		start := len(result.w)
+		var hardBreak runSourceRange
 		for j, knot := range line.content.knots {
+			if knot.core.Kind == KTHardBreak {
+				hardBreak = knot.source
+			}
 			result.w = append(result.w, plan.content[j])
 			result.kind = append(result.kind, knot.core.Kind)
 			result.flags = append(result.flags, knot.core.Flags)
@@ -119,7 +124,7 @@ func (p *geometryParagraph) freeze() (*FrozenKhipu, error) {
 				fragment: knot.fragment, paragraphFill: knot.paragraphFill,
 			})
 		}
-		result.lines[i] = frozenLine{content: arenaRange{start, len(result.w)},
+		result.lines[i] = frozenLine{hardBreak: hardBreak, content: arenaRange{start, len(result.w)},
 			leftSkip: plan.leftSkip, rightSkip: plan.rightSkip, width: plan.adjustment.actual,
 			adjustment: plan.adjustment,
 			byteStart:  line.content.byteStart, byteEnd: line.content.byteEnd}

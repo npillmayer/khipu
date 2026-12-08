@@ -13,7 +13,8 @@ import (
 // in physical left-to-right order. unresolved contains original zero-source
 // material in logical order. Every input knot occurs in exactly one list on
 // success. A caller must resolve zero-source attachment before publishing a
-// complete visual line.
+// complete visual line. LF controls also remain unresolved here: they attach
+// at inline-end independently of glyph/bidi-segment coverage.
 //
 // Indices move whole knots, keeping cores, box references and glyph arrays
 // untouched. They are local slice indices, not original Khipu knot indices.
@@ -97,7 +98,7 @@ func (line logicalLine) mapVisualSegments(segments []bidi.Segment) (*knotOrderin
 		default:
 			return bad(fmt.Sprintf("unknown fragment role for knot %d", i))
 		}
-		if from == to {
+		if from == to || knot.core.Kind == KTHardBreak {
 			result.unresolved = append(result.unresolved, i)
 			continue
 		}

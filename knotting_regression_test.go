@@ -62,14 +62,15 @@ func TestPublicKnottingMandatoryBreakPolicy(t *testing.T) {
 		text, mode string
 		reject     bool
 	}{
-		{"a\nb", "first", true},          // mandatory boundary inside inferred cluster
-		{"a\nb", "omit-newline", false},  // boundary at the next anchor survives
-		{"\na", "omit-newline", true},    // leading glyphless mandatory break
-		{"a\n\nb", "omit-newline", true}, // repeated mandatory breaks
-		{"\n\n", "silent", true},
+		{"a\nb", "first", false},          // LF separates runs before clustering
+		{"a\nb", "omit-newline", false},   // boundary at the next anchor survives
+		{"\na", "omit-newline", false},    // independent leading control
+		{"a\n\nb", "omit-newline", false}, // independent consecutive controls
+		{"\n\n", "silent", false},
+		{"a\u2028b", "first", true}, // non-LF separator still cannot split a cluster
 		{"abc", "silent", false},
 		{"a b", "first", false}, // optional interior break may be suppressed
-		{"a\n", "first", false}, // final boundary belongs to the trailer
+		{"a\n", "first", false}, // terminal LF replaces the generated trailer
 	} {
 		t.Run(tc.mode+tc.text, func(t *testing.T) {
 			owner := NewKhipukamayuq(Config{Streaming: &StreamingConfig{

@@ -31,8 +31,8 @@ type candidateKnot struct {
 // knots. None authorizes splitting a cluster. Source gaps separate candidates,
 // with their strongest line penalty attached to the preceding candidate at its
 // original source position. Multiple optional positions with identical geometry
-// collapse to that choice. Multiple mandatory breaks cannot collapse: those and
-// leading glyphless mandatory breaks return an error pending blank-line support.
+// collapse to that choice. LF controls are inserted independently by pushHardBreak.
+// Other unrepresentable glyphless mandatory boundaries still return an error.
 type candidateKnotAccumulator struct {
 	para       *styled.Paragraph
 	runs       []preparedRun
@@ -93,6 +93,9 @@ func (a *candidateKnotAccumulator) gapBoundary(from, to uint64) (sourceBoundary,
 	forced := 0
 	for i := start; i < to; i++ {
 		b := a.boundaries[i]
+		if b.lineFeed && i < from {
+			continue
+		}
 		if b.penalty <= MaxMerit {
 			forced++
 		}
@@ -240,7 +243,8 @@ func (a *candidateKnotAccumulator) pushAtomic(atom preparedAtomic) error {
 }
 
 // finish publishes candidates only after all upstream stages succeed. The
-// original EOF penalty belongs to the trailer, not a second break on content.
+// EOF belongs to the generated trailer unless a final LF already terminates
+// the paragraph. A terminal control must never acquire a second EOF-only line.
 // It is a one-shot transfer of owned results; later calls are rejected.
 func (a *candidateKnotAccumulator) finish() ([]candidateKnot, error) {
 	if a.err != nil {
@@ -267,8 +271,19 @@ func (a *candidateKnotAccumulator) finish() ([]candidateKnot, error) {
 		return nil, a.fail(err)
 	}
 	if len(a.result) > 0 {
-		a.result[len(a.result)-1].core.Penalty = MaxPenalty
-		a.result[len(a.result)-1].breakAfter.penalty = MaxPenalty
+		last := &a.result[len(a.result)-1]
+		if last.core.Kind == KTHardBreak {
+			if last.source.byteEnd == a.para.Raw().Len() {
+				// This source LF already closes the paragraph. A later silent
+				// source run, however, still needs its own EOF boundary.
+				result := a.result
+				a.result = nil
+				return result, nil
+			}
+		} else {
+			last.core.Penalty = MaxPenalty
+			last.breakAfter.penalty = MaxPenalty
+		}
 	}
 	fill := a.fill
 	fill.Pos = a.para.Offset + a.para.Raw().Len()

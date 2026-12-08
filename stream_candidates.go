@@ -100,12 +100,26 @@ func streamMixedCandidateParagraph(ctx context.Context, para *styled.Paragraph, 
 	}
 	inputRun := 0
 	atomicIndex := 0
+	controls := paragraphLineFeeds(boundaries)
+	controlIndex := 0
 	pushThrough := func(end uint64) error {
-		for atomicIndex < len(atomics) && atomics[atomicIndex].source.scalarStart < end {
-			if err := accumulator.pushAtomic(atomics[atomicIndex]); err != nil {
-				return err
+		for {
+			atom := atomicIndex < len(atomics) && atomics[atomicIndex].source.scalarStart < end
+			control := controlIndex < len(controls) && controls[controlIndex].scalarStart < end
+			if !atom && !control {
+				break
 			}
-			atomicIndex++
+			if control && (!atom || controls[controlIndex].scalarStart < atomics[atomicIndex].source.scalarStart) {
+				if err := accumulator.pushHardBreak(controls[controlIndex]); err != nil {
+					return err
+				}
+				controlIndex++
+			} else {
+				if err := accumulator.pushAtomic(atomics[atomicIndex]); err != nil {
+					return err
+				}
+				atomicIndex++
+			}
 		}
 		return nil
 	}

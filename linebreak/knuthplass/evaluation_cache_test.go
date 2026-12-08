@@ -134,7 +134,7 @@ func checkBoundarySuccessors(t *testing.T, extra dimen.DU) {
 		kp.activateDiscretionary(kp.root, breakCandidate{
 			eval: lineEvaluation{line: 0, demerits: 5}, target: target, seed: seed, initial: seed,
 		})
-		if !kp.finishBoundary(5, InfinityMerits) {
+		if !kp.finishBoundary(5, khipu.KnotCore{Penalty: InfinityMerits}) {
 			t.Fatal("forced boundary failed to score discovered successor")
 		}
 		pred, ok := kp.Pred(kp.end, 2)

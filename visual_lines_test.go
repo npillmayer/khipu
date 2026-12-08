@@ -28,7 +28,7 @@ func TestVisualLinesSnapshot(t *testing.T) {
 				}
 				p := l1Materialized(t, k)
 				before := slices.Clone(p.lines[0].knots)
-				levels := para.BidiLevels().Clone()
+				levels := snapshotBidi(para.BidiAnalysis())
 				glyphs := slices.Clone(p.arena.glyphs)
 				got, err := p.visualLines()
 				if err != nil {
@@ -68,7 +68,7 @@ func TestVisualLinesSnapshot(t *testing.T) {
 					}
 				}
 				again, err := p.visualLines()
-				if err != nil || !reflect.DeepEqual(got, again) || !reflect.DeepEqual(levels, para.BidiLevels()) ||
+				if err != nil || !reflect.DeepEqual(got, again) || !reflect.DeepEqual(levels, snapshotBidi(para.BidiAnalysis())) ||
 					!reflect.DeepEqual(before, p.lines[0].knots) || !reflect.DeepEqual(glyphs, p.arena.glyphs) {
 					t.Fatal("mutated input or unstable output", err)
 				}
@@ -93,7 +93,7 @@ func TestVisualLinesFailureIsAtomic(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			_, k := logicalTestParagraph(t, "aa bb")
 			p := l1Materialized(t, k, 3)
-			levels := p.paragraph.BidiLevels().Clone()
+			levels := snapshotBidi(p.paragraph.BidiAnalysis())
 			original := slices.Clone(p.lines[1].knots)
 			if mode == "mapping" {
 				p.lines[1].knots[0].source.byteStart = 0
@@ -105,7 +105,7 @@ func TestVisualLinesFailureIsAtomic(t *testing.T) {
 			if got != nil || !errors.Is(err, ErrIllegalArguments) || !strings.Contains(err.Error(), "line 2") {
 				t.Fatal("published partial result or lost context", got, err)
 			}
-			if !reflect.DeepEqual(bad, p.lines[1].knots) || !reflect.DeepEqual(levels, p.paragraph.BidiLevels()) {
+			if !reflect.DeepEqual(bad, p.lines[1].knots) || !reflect.DeepEqual(levels, snapshotBidi(p.paragraph.BidiAnalysis())) {
 				t.Fatal("failure consumed input")
 			}
 			p.lines[1].knots = original

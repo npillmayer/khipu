@@ -23,7 +23,7 @@ func TestVisualLinesFromBothBreakers(t *testing.T) {
 		}{
 			{"Go אב גד", bidi.LeftToRight, [][]uint64{{0, 2, 8, 7, 3, 12}}},
 			{"Go אב גד", bidi.RightToLeft, [][]uint64{{12, 8, 7, 3, 2, 0}}},
-			{"אב גד\nabc", bidi.RightToLeft, [][]uint64{{5, 4, 0}, {13, 10}}},
+			{"אב גד\nabc", bidi.RightToLeft, [][]uint64{{9, 5, 4, 0}, {13, 10}}},
 			{"", bidi.RightToLeft, [][]uint64{{0}}},
 		} {
 			t.Run(engine+tc.dir.String()+tc.text, func(t *testing.T) {
@@ -49,7 +49,7 @@ func TestVisualLinesFromBothBreakers(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				levels := para.BidiLevels().Clone()
+				levels := snapshotBidi(para.BidiAnalysis())
 				logical, err := khipu.MaterializeLogicalLinesForTest(owner, k, breaks)
 				if err != nil {
 					t.Fatal(err)
@@ -74,10 +74,18 @@ func TestVisualLinesFromBothBreakers(t *testing.T) {
 					}
 				}
 				again, err := khipu.MaterializeVisualLinesForTest(owner, k, breaks)
-				if err != nil || !reflect.DeepEqual(again, visual) || !reflect.DeepEqual(levels, para.BidiLevels()) {
+				if err != nil || !reflect.DeepEqual(again, visual) || !reflect.DeepEqual(levels, snapshotBidi(para.BidiAnalysis())) {
 					t.Fatal("changed input or unstable result", err)
 				}
 			})
 		}
 	}
+}
+
+func snapshotBidi(a *bidi.Analysis) any {
+	return struct {
+		Segments   []bidi.Segment
+		Separators []bidi.Separator
+		Direction  bidi.Direction
+	}{slices.Collect(a.LogicalSegments()), slices.Collect(a.Separators()), a.ParagraphDirection()}
 }

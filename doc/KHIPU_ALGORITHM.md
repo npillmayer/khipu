@@ -163,9 +163,10 @@ Interpreting the annexes belongs to the character realm. The analysis runs over
 the complete, intact paragraph before shaping starts; style and bidi boundaries
 never reset it. The result is a **source-boundary table** with one entry after
 every original scalar, containing the byte and scalar end positions, the final
-line-break penalty, the word-boundary flag and a soft-hyphen flag. Characters
+line-break penalty, the word-boundary flag, a soft-hyphen flag and an LF flag. Characters
 not passed to the shaper (bidi controls) keep their entries. The end of the
-paragraph has no entry of its own; it is represented by the final fill knot.
+paragraph has no entry of its own; generated fill closes remaining material.
+A terminal LF already closes the paragraph and needs no additional fill knot.
 
 The table is metadata. A finite penalty does not permit a break inside a shaped
 cluster.
@@ -254,8 +255,10 @@ producer success does not mean that buffered glyphs have been consumed.
 [ On any failure, cancel and join the producer; discard everything ]
 [ After output is drained and producer and shaper succeeded ] :
     [ Complete the last cluster and the last knot ]
-[ Prohibit the break after the final content knot ]
-[ Append one non-discardable ParFillSkip knot carrying a mandatory break ]
+[ Merge independent source LF controls with clusters and atomics in logical order ]
+[ Unless the last retained item is an LF control ] :
+    [ Prohibit the break after the final content knot ]
+    [ Append one non-discardable ParFillSkip knot carrying a mandatory break ]
 [ Publish knot planes and the textbox shaping arena into a new khipu `K` ]
 ```
 
@@ -279,7 +282,8 @@ at:
 - a change of whitespace class (see below),
 - a glyphless source gap.
 
-Cluster interiors are never split. For a glyphless source gap, the strongest
+LF is excluded from shaping runs and retained as an independent control knot.
+Cluster interiors are never split. For other glyphless source gaps, the strongest
 penalty within the gap is attached to the preceding knot (the earliest position
 on ties), and its exact source position is recorded separately from the knot's
 glyph-bearing span. No placeholder knot is created, so optional alternatives
@@ -309,13 +313,15 @@ of the shaped advances, so the encoder produces no separate kern knots.
 Source spaces are retained as knots. Line breakers trim discardable knots at
 line edges.
 
-**Mandatory breaks.** A mandatory break at a cluster end is kept, including
-zero-width newline glyphs. Optional breaks inside a cluster are suppressed. A
-mandatory break that cannot be represented, because it lies inside a cluster or
-because a glyphless gap would require a blank line, makes encoding fail with an
-explicit error. Mandatory breaks are never weakened to optional or prohibited
-ones. The end of the paragraph is represented once, by the final fill knot.
-See [Open Design Questions](#blank-lines-and-glyphless-mandatory-breaks).
+**Mandatory breaks.** LF is a first-class `KTHardBreak` with exact source
+provenance, zero fixed width and no discardable flag. It closes a line even
+without glyphs. It separates shaping runs before cluster assembly, preserving
+original source and feature coordinates. A terminal LF replaces generated fill,
+so EOF cannot produce an extra line. Both breakers and intrinsic measurement
+honor each control, and exact checkpoints advance past it on selection.
+Other separators retain their existing narrower policy: unsupported glyphless
+mandatory gaps or mandatory boundaries inside inseparable clusters fail with
+`ErrUnrepresentableMandatoryBreak`. Optional interior breaks stay suppressed.
 
 ### Khipu Storage
 
@@ -748,9 +754,11 @@ vertical geometry and payloads remain with the caller. See the
 
 ### Blank Lines and Glyphless Mandatory Breaks
 
-Paragraphs whose mandatory breaks fall into glyphless source gaps (for example
-consecutive line feeds when the shaper emits no glyph for them) need a way to
-represent empty lines.
+Source-backed LF controls now represent leading, repeated and terminal blank
+lines independently of glyph production. `FrozenLine.HardBreak` retains their
+line association. Typography still has to assemble their struts/source-style
+metrics and coordinate Unicode bidi paragraphs. Other separators and generated
+breaks remain outside this LF contract.
 
 ### Tabs
 
@@ -823,8 +831,9 @@ defaults. There is no metric-only encoding path. See
   coordinates.
 - An omitted U+200B whose boundary is already a cluster end uses the normal
   source-penalty path.
-- Leading, repeated or trailing glyphless mandatory breaks and mandatory breaks
-  inside clusters return `ErrUnrepresentableMandatoryBreak`.
+- Source LF uses independent hard-break knots. Other unrepresentable glyphless
+  mandatory breaks and mandatory boundaries inside clusters still return
+  `ErrUnrepresentableMandatoryBreak`.
 - A knot's source length is stored in 16 bits, so a run of more than 64 KiB
   without a break opportunity or word boundary cannot be encoded.
 - Preparation checks cancellation between stages, not within them. A shaper

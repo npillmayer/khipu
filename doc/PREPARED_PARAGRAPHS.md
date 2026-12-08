@@ -76,7 +76,7 @@ remain `ErrUnsupportedPolicy`; rejection never poisons layout discovery.
 ## Independent trials
 
 Create a `BreakRequest` from a binding, matching discovery and explicit geometry.
-First-fit and KP return a complete immutable `Tikray`, including the final trailer.
+First-fit and KP return a complete immutable `Tikray`, including the final boundary (generated fill or terminal LF).
 A failed search returns nil. `NewTikray` is the validated publication seam for
 custom breakers: it copies decisions, validates legal progress and mandatory
 boundaries, and resolves only already-published alternative IDs. It never

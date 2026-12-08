@@ -21,7 +21,7 @@ import (
 // Errors preserve their cause and return no partial result. Script subdivision
 // and font fallback are not performed here; the resolver supplies those values.
 // Non-nil boundaries enable no-break marker coalescing before feature
-// intersection; atomic spans are excluded before resolving the text runs.
+// intersection; atomics and LF controls are excluded before resolving text runs.
 func prepareMixedRuns(para *styled.Paragraph, resolver contracts.StyleResolver, defaults contracts.ResolvedRunStyle, boundaries []sourceBoundary, atomics []preparedAtomic) ([]preparedRun, error) {
 	if nilRunService(resolver) {
 		return nil, fmt.Errorf("%w: missing style resolver", contracts.ErrIllegalArguments)
@@ -36,6 +36,7 @@ func prepareMixedRuns(para *styled.Paragraph, resolver contracts.StyleResolver, 
 	// Split before resolving styles and intersecting features. Original style
 	// domains must include the marker even though the shaper never receives it.
 	items = excludeAtomicIntersections(items, atomics)
+	items = excludeLineFeedIntersections(items, boundaries)
 	var result []preparedRun
 	var span runSourceRange
 	var resolved contracts.ResolvedRunStyle

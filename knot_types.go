@@ -17,6 +17,7 @@ const (
 	KTGlue        KnotType = 1
 	KTTextBox     KnotType = 2
 	KTAtomic      KnotType = 3 // fixed-size opaque inline content, never shaped
+	KTHardBreak   KnotType = 5 // source-backed LF: fixed zero width, mandatory, not discardable
 	KTGenerated   KnotType = 6 // identified zero-source leading box
 	KTUserDefined KnotType = 7 // clients should use custom knot types above this
 )
@@ -35,7 +36,8 @@ const (
 // has MinW == W == MaxW; MaxW may instead hold a fill sentinel for glue.
 // Finite MaxW describes stretch capacity; freezing may exceed it and report
 // an underfull outcome. Shrink remains bounded by MinW.
-// The generated paragraph trailer has an empty source span and a forced break.
+// A generated paragraph trailer has an empty source span and a forced break.
+// A terminal KTHardBreak closes the paragraph without an additional trailer.
 type KnotCore struct {
 	// Pos is the absolute UTF-8 byte position, including the paragraph offset.
 	Pos uint64

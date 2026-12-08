@@ -24,7 +24,7 @@ frozen, err := owner.Freeze(ctx, input, breaks, layout)
 
 Use the owner that encoded or bound `input`, a nonnil context, and the same
 resolved `Params` (shape and physical side skips) used for breaking. `breaks`
-contains strictly increasing line-ending knot indices through the final trailer.
+contains strictly increasing line-ending knot indices through the final boundary (generated fill or terminal LF).
 The input's `SelectedDiscretionaries` must still belong to that breaker run.
 Freeze before rerunning a breaker, since indices alone do not capture variants.
 See the complete [public example](../example_test.go).
@@ -38,7 +38,7 @@ retaining the original input permits a separate future break/freeze operation.
 The implementation proceeds through explicit stages:
 
 1. [Logical materialization](../logical_lines.go) validates ownership, aligned
-   storage, complete breaks, trailer identity, and selected fragment provenance.
+   storage, complete breaks, final-boundary identity, and selected fragment provenance.
    A selected textbox is replaced by its pre-break fragment and a post-break
    carry for the next line. Required breaks cannot be skipped.
 2. Line-edge discardables are trimmed. Non-discardable text and atomic items
@@ -170,3 +170,18 @@ and arena compaction also require separate work.
 Existing tests cover [public construction](../freeze_api_test.go),
 [cancellation](../freeze_cancellation_test.go), [fit outcomes](../width_outcomes_test.go),
 [allocation](../width_allocation_test.go), and [result queries](../frozen_result_test.go).
+
+## Source-backed LF controls
+
+`KTHardBreak` survives trimming/freezing as non-discardable, zero-width source
+material. Its `FrozenKnot.Source` is the LF range; `CopyText` returns false.
+`FrozenLine.HardBreak` copies the terminating control's byte/scalar provenance;
+its zero value denotes an ordinary/EOF termination. Line `Source` includes the
+control and any consumed omitted bytes, independently of glyph coverage.
+The control attaches at paragraph inline-end without needing a visible bidi
+segment. Its supplied bidi levels are not reinterpreted as CSS policy.
+
+A terminal LF supplies the final boundary itself; no paragraph-fill knot or
+extra EOF-only line follows it. A blank control line may have no ink and leave
+horizontal slack. Typography owns its strut, source-style metrics and height
+fitting. Empty input retains the existing EOF-only khipu bookkeeping plan.

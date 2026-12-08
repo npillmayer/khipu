@@ -155,7 +155,7 @@ func TestRetirementIsPerLineAndPreservesHistory(t *testing.T) {
 		kp.paths[kp.root][line] = bookkeeping{segment: linebreak.WSS{W: 150, Min: 150, Max: 150}, seenContent: true}
 		kp.seeds[origin{kp.root, line}] = bookkeeping{}
 	}
-	if !kp.finishBoundary(1, 0) {
+	if !kp.finishBoundary(1, khipu.KnotCore{Penalty: 0}) {
 		t.Fatal("live sibling must survive")
 	}
 	if _, exists := kp.paths[kp.root][0]; exists || len(kp.paths[kp.root]) != 1 {
@@ -302,7 +302,7 @@ func TestFallbackCanonicalCostIncludesTerminalHyphenExtra(t *testing.T) {
 				kp.seeds[origin{ref, 1}] = bookkeeping{}
 				kp.SetPred(kp.root, ref, 0, 0, 1)
 			}
-			if !kp.finishBoundary(kp.end.At, InfinityMerits) {
+			if !kp.finishBoundary(kp.end.At, khipu.KnotCore{Penalty: InfinityMerits}) {
 				t.Fatal("final fallback failed")
 			}
 			want := BreakRef{At: 1, Variant: 1}

@@ -78,9 +78,7 @@ func materializeLogicalLines(k *freezeInput, breakpoints []int) (*logicalParagra
 	}
 	trailer := k.KnotByIndex(n - 1)
 	end := k.paragraph.Raw().Len()
-	if trailer.Kind != KTGlue || trailer.IsDiscardable() || trailer.Penalty > MaxMerit ||
-		trailer.Len != 0 || trailer.Pos != k.paragraph.Offset+end ||
-		k.shaping.sources[n-1].source.byteStart != end || k.shaping.sources[n-1].source.byteEnd != end {
+	if !validParagraphEnd(trailer, k.shaping.sources[n-1], k.paragraph.Offset, end) {
 		return bad()
 	}
 	ends, err := k.BreakpointPositions(breakpoints)
@@ -135,7 +133,7 @@ func materializeLogicalLines(k *freezeInput, breakpoints []int) (*logicalParagra
 				return bad()
 			}
 			item := logicalKnot{generated: k.shaping.sources[i].generated, atomic: k.shaping.sources[i].atomic, core: k.KnotByIndex(i), source: k.shaping.sources[i].source, box: k.boxRefs[i], origin: i}
-			item.paragraphFill = i == n-1
+			item.paragraphFill = i == n-1 && trailer.Kind == KTGlue
 			if err := k.validateLogicalKnot(item); err != nil {
 				return nil, err
 			}
@@ -195,6 +193,9 @@ func (k *freezeInput) validateLogicalKnot(item logicalKnot) error {
 	if s.byteStart > s.byteEnd || s.byteEnd > k.paragraph.Raw().Len() || s.scalarStart > s.scalarEnd ||
 		c.Pos < k.paragraph.Offset || c.Pos-k.paragraph.Offset != s.byteStart || uint64(c.Len) != s.byteEnd-s.byteStart ||
 		c.MinW > c.W || c.W > c.MaxW || c.W >= dimen.Fil || c.W <= -dimen.Fil {
+		return bad()
+	}
+	if c.Kind == KTHardBreak && (c.IsDiscardable() || c.W != 0 || c.MinW != 0 || c.MaxW != 0 || c.Penalty != MaxMerit || c.Len != 1 || s.scalarEnd-s.scalarStart != 1) {
 		return bad()
 	}
 	if c.Kind != KTTextBox {

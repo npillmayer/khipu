@@ -41,7 +41,7 @@ func TestIntersectParagraphRuns(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			before := slices.Collect(para.BidiLevels().LogicalSegments())
+			before := slices.Collect(para.BidiAnalysis().LogicalSegments())
 			got, err := intersectParagraphRuns(para)
 			if err != nil {
 				t.Fatal(err)
@@ -54,7 +54,7 @@ func TestIntersectParagraphRuns(t *testing.T) {
 					t.Errorf("item %d: %+v", i, item)
 				}
 			}
-			if after := slices.Collect(para.BidiLevels().LogicalSegments()); !reflect.DeepEqual(before, after) {
+			if after := slices.Collect(para.BidiAnalysis().LogicalSegments()); !reflect.DeepEqual(before, after) {
 				t.Fatal("bidi resolution changed")
 			}
 			again, err := intersectParagraphRuns(para)

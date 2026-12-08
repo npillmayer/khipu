@@ -41,7 +41,8 @@ func (k *Khipu) ID() IncarnationID {
 	return k.id
 }
 
-// KnotCount returns the number of base knots, including the final trailer.
+// KnotCount returns the number of base knots, including the final boundary
+// (source-backed LF or generated fill).
 func (k *Khipu) KnotCount() int {
 	if k == nil || k.material == nil {
 		return 0
@@ -145,7 +146,7 @@ func (b *AtomicBinding) Incarnation() IncarnationID {
 	return b.material.ID()
 }
 
-// KnotCount includes the paragraph-final trailer; uninitialized bindings return zero.
+// KnotCount includes the final boundary; uninitialized bindings return zero.
 func (b *AtomicBinding) KnotCount() int {
 	if b == nil {
 		return 0

@@ -28,7 +28,7 @@ type visualLine struct {
 }
 
 // visualLines builds on the logical snapshot without consuming it. lineOrderings
-// clones the retained bidi resolution before Split/ApplyL1/Reorder. Placement
+// extracts independent line levels before ApplyL1/Reorder. Placement
 // reads the authoritative paragraph direction, not an individual run's direction
 // or an independently configured owner default. Only complete success publishes
 // the result, so even a failure on a later line leaves the snapshot retryable.
@@ -37,7 +37,7 @@ func (p *logicalParagraph) visualLines() (*visualParagraph, error) {
 	if err != nil {
 		return nil, err
 	}
-	direction := p.paragraph.BidiLevels().ParagraphDirection()
+	direction := p.paragraph.BidiAnalysis().ParagraphDirection()
 	result := &visualParagraph{paragraph: p.paragraph, arena: p.arena, lines: make([]visualLine, len(p.lines))}
 	for i, line := range p.lines {
 		partial, err := line.mapOrdering(orders[i])

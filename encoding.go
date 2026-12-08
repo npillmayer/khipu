@@ -9,9 +9,10 @@ import (
 )
 
 // ErrUnrepresentableMandatoryBreak means source analysis requires a break that
-// cannot be retained without splitting a shaped cluster or representing a
-// glyphless blank line. Streaming encoding rejects such paragraphs atomically;
-// it never downgrades a mandatory break to an optional or prohibited one.
+// cannot be retained without splitting a shaped cluster or representing an
+// unsupported glyphless separator. LF is represented independently before
+// shaping; other Unicode separators can still produce this error. Encoding
+// rejects atomically and never weakens a mandatory break.
 var ErrUnrepresentableMandatoryBreak = errors.New("khipu: mandatory break cannot be represented by shaped knots")
 
 // EncodeParagraph constructs text-only material and its discovery facility.

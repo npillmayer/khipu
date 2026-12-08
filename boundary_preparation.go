@@ -31,6 +31,8 @@ type sourceBoundary struct {
 	// shaped cluster. Streaming no-break preparation suppresses its ordinary
 	// penalty; a later discretionary provider must supply replacement fragments.
 	softHyphen bool
+	// lineFeed identifies a source-backed LF, independently of EOF penalties.
+	lineFeed bool
 }
 
 // prepareParagraphBoundaries analyzes the intact original paragraph before
@@ -96,7 +98,7 @@ func readParagraphBoundaries(source io.Reader) ([]sourceBoundary, error) {
 		}
 		bytes += uint64(size)
 		scalars++
-		result = append(result, sourceBoundary{byteEnd: bytes, scalarEnd: scalars, softHyphen: r == '\u00ad'})
+		result = append(result, sourceBoundary{byteEnd: bytes, scalarEnd: scalars, softHyphen: r == '\u00ad', lineFeed: r == '\n'})
 		// NUL is the breaker's EOF marker. Preserve source coordinates but
 		// substitute U+FFFD for classification.
 		if r == 0 {
