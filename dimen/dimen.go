@@ -1,10 +1,13 @@
 /*
 Package dimen provides signed fixed-point dimensions and simple page geometry.
 One DU is 1/65536 of a big point (BP, 1/72 inch). PT uses printer points;
-Points converts to BP. PX is an alias in value for BP, not a device conversion.
+Points converts to BP. CSS pixels require explicit conversion: 96 CSS px
+are 72 BP, so one CSS pixel is 49152 DU.
 
-Arithmetic on DU is ordinary int32 arithmetic and is not checked. Callers must
-check widened sums and rounded conversions before narrowing. Khipu reserves
+FromCSSPixels and FromPoints provide checked physical conversions with explicit
+Nearest, Floor or Ceil rounding. CSSPixels converts finite physical DU back to
+float64 CSS pixels. Arithmetic on DU remains ordinary unchecked int32 arithmetic;
+check widened sums before narrowing. Khipu reserves
 Fil, Fill and Filll for glue stretch orders; they are not physical lengths.
 The finite layout domain has magnitude below Fil; Infinity is not a fill order.
 
@@ -34,7 +37,6 @@ const (
 	Zero DU = 0
 	SP   DU = 1       // scaled point = BP / 65536
 	BP   DU = 65536   // big point (PDF) = 1/72 inch
-	PX   DU = 65536   // "pixels"
 	PT   DU = 65291   // printers point 1/72.27 inch
 	MM   DU = 185771  // millimeters
 	CM   DU = 1857710 // centimeters

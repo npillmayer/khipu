@@ -223,8 +223,13 @@ placements, while typed paragraph results retain the text/glyph data for renderi
 | Layout advances | Signed fixed-point `dimen.DU`; finite magnitudes below `dimen.Fil`. |
 | Retained glyph advances/offsets | Signed font units, interpreted with the retained `FontScale`. |
 
-The adapter owns CSS-unit conversion and rounding/range checks. `dimen.PX` equals
-`dimen.BP` numerically and is not a CSS-pixel conversion policy. Preserve fractional
+The adapter selects rounding and validates property rules; `dimen.FromCSSPixels`
+and `dimen.FromPoints` perform checked conversion into physical DU. Choose
+`Nearest` for physical primitives, `Floor` for nonnegative receiving limits and
+`Ceil` for nonnegative intrinsic bounds. `dimen.CSSPixels` returns float64 CSS
+pixels from finite DU; outward float32 summaries remain the adapter's responsibility.
+See [dimension conversions](../dimen/ReadMe.md#checked-physical-conversions).
+Preserve fractional
 font-unit conversions until the completed advance is rounded; do not reconstruct
 source positions from glyph counts or assume a character-by-character mapping
 for changed-spelling replacements. The [coordinate examples](FROZEN-API.md#replacement-coordinates)
