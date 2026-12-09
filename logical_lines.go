@@ -178,12 +178,11 @@ func (k *freezeInput) logicalReplacement(at int, c DiscretionaryCandidate, pre b
 func (k *freezeInput) validateLogicalKnot(item logicalKnot) error {
 	bad := func() error { return fmt.Errorf("%w: invalid logical knot at %d", ErrIllegalArguments, item.origin) }
 	s, c := item.source, item.core
-	leadingPenalty := Penalty(0)
-	if k.paragraph.Raw().Len() == 0 {
-		leadingPenalty = MaxPenalty
-	}
+	// Generated-prefix policy is compiled into the immutable knot penalty.
+	// Empty source cannot have a soft cut before its trailer.
+	validLeadingPenalty := c.Penalty == MaxPenalty || c.Penalty == 0 && k.paragraph.Raw().Len() != 0
 	if (c.Kind == KTGenerated) != (item.generated != 0) || (item.generated != 0 &&
-		(item.origin != 0 || s != (runSourceRange{}) || c.Len != 0 || c.IsDiscardable() || c.MinW != c.W || c.MaxW != c.W || c.W < 0 || c.Penalty != leadingPenalty || item.atomic != 0)) {
+		(item.origin != 0 || s != (runSourceRange{}) || c.Len != 0 || c.IsDiscardable() || c.MinW != c.W || c.MaxW != c.W || c.W < 0 || !validLeadingPenalty || item.atomic != 0)) {
 		return bad()
 	}
 	if (c.Kind == KTAtomic) != (item.atomic != 0) || (c.Kind == KTAtomic &&

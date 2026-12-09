@@ -273,7 +273,10 @@ preserve all earlier material, checkpoints and frozen output.
 nonzero `contracts.GeneratedID` and a finite nonnegative `Advance`. This is a
 separate identity namespace from source-backed atomics. It inserts no bytes,
 glyphs, styles or source offsets. Advance includes any following fixed gap;
-the item is non-discardable, indivisible, and permits a break after itself.
+the item is non-discardable and indivisible. `NoWrapAfter` suppresses its following
+soft break; false preserves the ordinary opportunity. This neutral flag addresses
+generated material, which has no source bytes for `WhitespacePolicy` ranges.
+Mandatory source LF remains independent, and empty input cannot split before EOF.
 It attaches at paragraph inline-start in frozen visual order, independently of
 text-run direction. `FrozenKhipu.Generated` and `LeadingBoxMaterial` expose it.
 
@@ -284,4 +287,7 @@ exclude consumed material. Oversized items produce finite overfull diagnostic
 lines. FirstFit revisits unaccepted source after committing an earlier checkpoint,
 so a soft hyphen rejected beside a prefix can be used on the following line.
 No font, baseline, CSS marker type or drawing service belongs to this contract.
-See [leading tests](leading_test.go) and [checkpoint reconsideration](linebreak/firstfit/reconsider_test.go).
+See [leading tests](leading_test.go), [prefix policy tests](leading_policy_test.go)
+and [checkpoint reconsideration](linebreak/firstfit/reconsider_test.go). The policy
+tests cover both breakers, RTL/LTR, intrinsic widths, empty/blank/terminal source
+and immutable changed-width continuation.

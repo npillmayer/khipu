@@ -6,12 +6,16 @@ import (
 )
 
 // LeadingBox is one non-discardable generated item before source text. Advance
-// includes any retained following gap. A soft break follows it, never precedes
-// it. It has no source bytes or shaping and attaches at paragraph inline-start.
+// includes any retained following gap. Unless NoWrapAfter is set, a soft break
+// follows it; none precedes it. It has no source bytes or shaping and attaches
+// at paragraph inline-start. Source hard breaks remain mandatory.
 // Preparation copies it; its finite nonnegative advance cannot change on resume.
 type LeadingBox struct {
 	ID      contracts.GeneratedID
 	Advance dimen.DU
+	// NoWrapAfter suppresses only the generated item's following soft break.
+	// This is separate from WhitespacePolicy, whose ranges address source bytes.
+	NoWrapAfter bool
 }
 
 func (b LeadingBox) valid() bool { return b.ID != 0 && b.Advance >= 0 && b.Advance < dimen.Fil }
@@ -22,7 +26,7 @@ func (m *preparedMaterial) prependLeading(b LeadingBox) {
 	penalty := Penalty(0)
 	// A generated-only paragraph ends with this line, including overflow.
 	// An optional cut before its trailer would invent an empty second line.
-	if m.paragraph.Raw().Len() == 0 {
+	if b.NoWrapAfter || m.paragraph.Raw().Len() == 0 {
 		penalty = MaxPenalty
 	}
 	m.planes.append(KnotCore{Penalty: penalty, Kind: KTGenerated, Pos: m.paragraph.Offset, W: b.Advance, MinW: b.Advance, MaxW: b.Advance})
