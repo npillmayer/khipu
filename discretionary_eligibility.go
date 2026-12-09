@@ -58,10 +58,12 @@ func (k *Khipu) automaticHyphenationEligible(at int) bool {
 		s.scalarStart < run.scalarStart || s.scalarEnd > run.scalarEnd {
 		return false
 	}
+	allowed := false
 	for i := s.scalarStart; i < s.scalarEnd; i++ {
+		allowed = allowed || !bounds[i].noWrap
 		if bounds[i].softHyphen || (i+1 < s.scalarEnd && bounds[i].wordBoundary) {
 			return false
 		}
 	}
-	return true
+	return allowed
 }

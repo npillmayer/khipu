@@ -34,12 +34,12 @@ type candidateParagraph struct {
 func streamCandidateParagraph(ctx context.Context, para *styled.Paragraph, resolver contracts.StyleResolver,
 	defaults contracts.ResolvedRunStyle, params Params, fill KnotCore,
 	shaper contracts.StreamingShaper, options contracts.ShapeBufferOptions) (*candidateParagraph, error) {
-	return streamMixedCandidateParagraph(ctx, para, resolver, defaults, params, fill, shaper, options, nil, nil)
+	return streamMixedCandidateParagraph(ctx, para, resolver, defaults, params, fill, shaper, options, nil, nil, WhitespacePolicy{})
 }
 
 func streamMixedCandidateParagraph(ctx context.Context, para *styled.Paragraph, resolver contracts.StyleResolver,
 	defaults contracts.ResolvedRunStyle, params Params, fill KnotCore,
-	shaper contracts.StreamingShaper, options contracts.ShapeBufferOptions, anchors []contracts.AtomicAnchor, overrides []AtomicBoundary) (result *candidateParagraph, err error) {
+	shaper contracts.StreamingShaper, options contracts.ShapeBufferOptions, anchors []contracts.AtomicAnchor, overrides []AtomicBoundary, whitespace WhitespacePolicy) (result *candidateParagraph, err error) {
 	if !nilRunService(shaper) {
 		defer func() {
 			err = finishStream(shaper, err)
@@ -88,6 +88,9 @@ func streamMixedCandidateParagraph(ctx context.Context, para *styled.Paragraph, 
 		return nil, err
 	}
 	if err := applyAtomicBoundaries(boundaries, atomics, overrides); err != nil {
+		return nil, err
+	}
+	if err := applyWhitespacePolicy(boundaries, whitespace); err != nil {
 		return nil, err
 	}
 	assembler, err := newGlyphClusterAssembler(runs, boundaries)

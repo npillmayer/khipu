@@ -207,6 +207,38 @@ bidi scope, not the owning layout paragraph. CSS adapters supply continuing
 isolates; typography supplies source-style blank-line metrics. Markup callbacks
 are released after paragraph construction. The loader remains normal-only. See the [explicit-break fixtures](testdata/whitespace/README.md).
 
+## Preserved spaces and optional wrapping
+
+`ParagraphInput.Whitespace` accepts a neutral `WhitespacePolicy`, independently
+of font/feature styles. Its zero value leaves ordinary behavior unchanged.
+Sorted, nonoverlapping `WhitespaceRange` values use paragraph-relative UTF-8 byte
+coordinates. `PreserveSpaces` retains U+0020 at line edges with
+`MinW == W == MaxW`, using the actual summed shaper advances and existing checked
+conversion/rounding. It overrides resolver elasticity, never queries a nominal
+space width, and also retains zero-width spaces. Fixed does not mean one width
+across different fonts or sizes. `NoWrap` independently prohibits optional
+Unicode and discretionary boundaries after scalars in the range; LF remains
+mandatory. Long lines retain exact overflow, without shrinking fixed spaces.
+
+`WrapBoundary` supplies caller-resolved permission at mixed-scope joins. Permission
+can restore an existing Unicode/atomic opportunity but never create one or split
+a shaped cluster. Suppression is applied after atomic edge overrides. Policy
+ranges do not split shaping runs: an indivisible whitespace cluster containing a
+preserved space is retained and fixed as a whole. Ordinary U+0020 reaches the
+shaper. Tabs must already have been expanded by the caller.
+
+Spaces remain `KTGlue` for bidi L1 and source coverage. Non-discardable source
+glue counts as content for shared edge trimming; zero-source paragraph fill stays
+neutral. Both breakers, intrinsic measurement, checkpoints and freezing consume
+the compiled facts. Forbidden manual alternatives are filtered before replacement
+shaping; suppressed positions do not count against bounded manual intrinsic
+measurement. No CSS import or CSS admission decision belongs here.
+
+See `preserved_spaces_test.go` for both breakers, repeated space anchors with
+non-nominal advances, exact one-DU overflow, zero advances, LF/EOF, RTL, mixed
+permissions, atomics and continuation. `whitespace_policy_test.go` pins validation
+and the shared trimming classification.
+
 ## Development and migration status
 
 Go 1.27.4; `go.mod` currently replaces `cords` and `uax` with sibling checkouts.

@@ -54,9 +54,11 @@ type KnotCore struct {
 }
 
 // IsContent reports material that shelters adjacent spaces from line-edge
-// trimming. Atomic content counts even when its advance is zero or negative.
+// trimming. Retained source glue (including zero-width preserved spaces) counts
+// as content; zero-source fill remains neutral. Atomic content counts even when
+// its advance is zero or negative.
 func (k KnotCore) IsContent() bool {
-	return !k.IsDiscardable() && (k.Kind == KTTextBox || k.Kind == KTAtomic || k.Kind == KTGenerated)
+	return !k.IsDiscardable() && (k.Kind == KTTextBox || k.Kind == KTAtomic || k.Kind == KTGenerated || k.Kind == KTGlue && k.Len > 0)
 }
 
 // String returns a compact diagnostic description of the knot's kind and width.

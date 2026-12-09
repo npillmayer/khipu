@@ -17,9 +17,10 @@ var ErrUnsupportedPolicy = errors.New("khipu: unsupported policy")
 // Text, styles and external font services are borrowed and must remain stable
 // for all prepared, bound and frozen results derived from this input.
 type ParagraphInput struct {
-	Paragraph *styled.Paragraph
-	Atomics   []contracts.AtomicAnchor
-	Leading   *LeadingBox
+	Paragraph  *styled.Paragraph
+	Atomics    []contracts.AtomicAnchor
+	Leading    *LeadingBox
+	Whitespace WhitespacePolicy
 }
 
 // BoundaryAction permits an ordinary zero-penalty break or prohibits an optional

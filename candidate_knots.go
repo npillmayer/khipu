@@ -43,6 +43,7 @@ type candidateKnotAccumulator struct {
 	pending    *candidateKnot
 	class      candidateSourceClass
 	width      candidateWidth
+	preserve   bool
 	lastEnd    uint64
 	closed     bool
 	err        error
@@ -160,6 +161,10 @@ func (a *candidateKnotAccumulator) push(c *glyphCluster) error {
 	if err != nil {
 		return a.fail(err)
 	}
+	preserve := false
+	for i := s.scalarStart; i < s.scalarEnd; i++ {
+		preserve = preserve || a.boundaries[i].preserveSpace
+	}
 	boundary, err := a.gapBoundary(a.lastEnd, s.scalarStart)
 	if err != nil {
 		return a.fail(err)
@@ -169,7 +174,7 @@ func (a *candidateKnotAccumulator) push(c *glyphCluster) error {
 		if a.pending.atomic == 0 {
 			prevRun = a.pending.clusters[len(a.pending.clusters)-1].runIndex
 		}
-		if boundary.penalty < MaxPenalty || boundary.wordBoundary || prevRun != c.runIndex || class != a.class || s.scalarStart != a.lastEnd {
+		if boundary.penalty < MaxPenalty || boundary.wordBoundary || prevRun != c.runIndex || class != a.class || preserve != a.preserve || s.scalarStart != a.lastEnd || s.byteEnd-a.pending.source.byteStart > math.MaxUint16 {
 			if err := a.flush(boundary); err != nil {
 				return a.fail(err)
 			}
@@ -178,6 +183,7 @@ func (a *candidateKnotAccumulator) push(c *glyphCluster) error {
 	if a.pending == nil {
 		a.pending = &candidateKnot{source: s}
 		a.class = class
+		a.preserve = preserve
 		a.width = candidateWidth{}
 	}
 	if err := a.width.add(c.glyphs, a.runs[c.runIndex].params.shaping.Font.Scale()); err != nil {
@@ -208,11 +214,18 @@ func (a *candidateKnotAccumulator) flush(boundary sourceBoundary) error {
 		return fmt.Errorf("%w: candidate source span exceeds knot length capacity", contracts.ErrIllegalArguments)
 	}
 	run := a.runs[c.clusters[0].runIndex]
-	w, err := a.width.finish(a.class, run.params.spacing, a.params)
+	spacing := run.params.spacing
+	if a.preserve {
+		spacing = contracts.SpacingFixed
+	}
+	w, err := a.width.finish(a.class, spacing, a.params)
 	if err != nil {
 		return err
 	}
 	kind, flags, _ := a.class.kindAndFlags()
+	if a.preserve {
+		flags &^= KFDiscardable
+	}
 	c.core = KnotCore{Pos: a.para.Offset + c.source.byteStart, Len: uint16(c.source.byteEnd - c.source.byteStart),
 		W: w.W, MinW: w.MinW, MaxW: w.MaxW, Kind: kind, Flags: flags, Penalty: boundary.penalty}
 	c.breakAfter = boundary

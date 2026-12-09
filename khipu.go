@@ -87,7 +87,7 @@ func (k *Khipu) HasExplicitDiscretionary(i int) bool {
 		return false
 	}
 	for j := s.scalarStart; j < s.scalarEnd; j++ {
-		if a.boundaries[j].softHyphen {
+		if a.boundaries[j].softHyphen && !a.boundaries[j].noWrap {
 			return true
 		}
 	}

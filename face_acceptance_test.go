@@ -153,7 +153,7 @@ func TestFacePreflightCleanupAndCancellation(t *testing.T) {
 func TestAtomicOnlySkipsFacePreflight(t *testing.T) {
 	s := acceptanceTestStream()
 	s.check = func(contracts.FontFace) error { t.Fatal("marker acceptance queried"); return nil }
-	got, err := streamMixedCandidateParagraph(t.Context(), preparationParagraph(t, "\uFFFC"), helpers.DefaultStyleResolver{}, preparationDefaults(), *newParameters(), KnotCore{MaxW: dimen.Fill}, s, contracts.ShapeBufferOptions{}, []contracts.AtomicAnchor{{ID: 1, ByteOffset: 0}}, nil)
+	got, err := streamMixedCandidateParagraph(t.Context(), preparationParagraph(t, "\uFFFC"), helpers.DefaultStyleResolver{}, preparationDefaults(), *newParameters(), KnotCore{MaxW: dimen.Fill}, s, contracts.ShapeBufferOptions{}, []contracts.AtomicAnchor{{ID: 1, ByteOffset: 0}}, nil, WhitespacePolicy{})
 	if got == nil || err != nil || s.shapes != 0 || s.checks != 0 {
 		t.Fatal(got, err)
 	}

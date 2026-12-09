@@ -53,7 +53,7 @@ func (q *Khipukamayuq) PrepareParagraph(input ParagraphInput, options PrepareOpt
 	if nilRunService(stream) {
 		return nil, nil, ErrIllegalArguments
 	}
-	candidates, err := streamMixedCandidateParagraph(context.Background(), input.Paragraph, cfg.Resolver, cfg.Defaults, *q.env.params, q.env.parFillSkip, stream, cfg.BufferOptions, input.Atomics, options.AtomicBoundaries)
+	candidates, err := streamMixedCandidateParagraph(context.Background(), input.Paragraph, cfg.Resolver, cfg.Defaults, *q.env.params, q.env.parFillSkip, stream, cfg.BufferOptions, input.Atomics, options.AtomicBoundaries, input.Whitespace)
 	if err != nil {
 		return nil, nil, err
 	}

@@ -161,7 +161,11 @@ func (d *Discovery) discover(at int, measurement bool) (*AlternativeSet, error) 
 		if e != nil {
 			return nil, e
 		}
-		a.positions = len(positions)
+		for _, pos := range positions {
+			if optionalWrapAllowed(m.shaping.boundaries, s.byteStart+uint64(pos+len(softHyphenMarker))) {
+				a.positions++
+			}
+		}
 		if measurement && a.positions > 1 {
 			return nil, a.measurable()
 		}
@@ -188,6 +192,15 @@ func (d *Discovery) discover(at int, measurement bool) (*AlternativeSet, error) 
 	if e != nil {
 		return nil, e
 	}
+	// Filter source splits before measurement or replacement shaping. Keep stable
+	// variant IDs from the provider, including gaps left by prohibited positions.
+	allowed := inputs[:0]
+	for _, in := range inputs {
+		if optionalWrapAllowed(m.shaping.boundaries, in.input.split.ByteOffset) {
+			allowed = append(allowed, in)
+		}
+	}
+	inputs = allowed
 	if len(inputs) == 0 {
 		return a, nil
 	}
