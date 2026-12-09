@@ -30,7 +30,13 @@ is committed on overflow. Local hyphenation rescue uses an inclusive
 `MinHyphenGain`; zero allows zero gain. Automatic rescue needs an earlier ordinary
 checkpoint, while an explicit marker can rescue the first word. Ties retain
 provider order. `DefaultLayout` supplies a physical right skip with fil stretch.
-Overfull fallback may succeed; inspect frozen fit diagnostics.
+Overfull fallback may succeed; inspect frozen fit diagnostics. After committing
+an earlier checkpoint, reconsider every unaccepted endpoint on the next line.
+An indivisible item that still exceeds that line's measure ends at the first
+permitted boundary, retaining its exact overflow without absorbing following
+text. Discarded trailing whitespace remains part of that line's source consumption.
+`TestFirstFitCarriedOverfullAtomic` exercises this through freezing and checkpoint
+resumption, including one-DU overflow.
 
 `ContinueParagraph(request, params)` requires `request.Prefix`, created by
 `khipu.Checkpoint(completePlan, acceptedLines)`. Fresh `BreakParagraph` requires a
